@@ -1,5 +1,7 @@
 #include "../include/read_parameters.hpp"
 
+// https://gitlab.com/yelling_mimik/cpp-grep-r-task.git
+
 int main(int argc, char* argv[])
 {
     std::string input_data, directory_name, log_file_name, result_file_name;
@@ -9,6 +11,7 @@ int main(int argc, char* argv[])
     {
         return 0;
     }
+    
 
     return 0;
 }

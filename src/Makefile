@@ -1,20 +1,24 @@
 CXX = g++
 CPPFLAGS = -Wall -O3 -I../../include/
-LIBS = -lboost_program_options
+LIBS = -lboost_program_options -lboost_filesystem
 BIN = main
 ODIR = obj
-MAIN = $(ODIR)/main.o
-READ_PARAMETRS = $(ODIR)/read_parameters.o
-OBJECTS = $(MAIN) $(READ_PARAMETRS)
 
-$(BIN): $(OBJECTS)
+# Objects
+MAIN_OBJ = $(ODIR)/main.o
+READ_PARAMETRS_OBJ = $(ODIR)/read_parameters.o
+ALL_OBJS_BUT_MAIN = $(READ_PARAMETRS_OBJ)
+
+	
+$(BIN): $(MAIN_OBJ) $(ALL_OBJS_BUT_MAIN)
 	$(CXX) $(CPPFLAGS) $^ $(LIBS) -o $@  
 	
-$(MAIN): main.cpp $(READ_PARAMETRS)
+$(MAIN_OBJ): main.cpp $(ALL_OBJS_BUT_MAIN)
 	$(CXX) $(CPPFLAGS) -c $< -o $@
 
-$(READ_PARAMETRS): read_parameters.cpp 
-	mkdir $(ODIR)
+# create obj dir before bilding first object
+$(READ_PARAMETRS_OBJ): read_parameters.cpp 
+	mkdir $(ODIR) 
 	$(CXX) $(CPPFLAGS) -c $< -o $@
 
 .PHONY: clean

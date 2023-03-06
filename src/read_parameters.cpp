@@ -1,6 +1,7 @@
 #include "../include/read_parameters.hpp"
 
 namespace po = boost::program_options;
+namespace fs = boost::filesystem;                   
 
 // A helper function to simplify the main part.
 template<class T>
@@ -10,32 +11,22 @@ std::ostream& operator<<(std::ostream& os, const std::vector<T>& v)
     return os;
 }
 
-std::string get_program_name(const std::string &program_full_name)
-{
-    return program_full_name.substr(program_full_name.find_last_of("/") + 1);
-}
-
-std::string get_directory_name(const std::string &program_full_name)
-{
-    return program_full_name.substr(0, program_full_name.find_last_of("/") + 1);
-}
-
 int read_cmdline_parametrs(const int &argc, const char* const argv[], std::string &input_data, std::string &directory_name,
-                                         std::string &log_file_name, std::string &result_file_name, unsigned int &threads_num)
+                                            std::string &log_file_name, std::string &result_file_name, unsigned int &threads_num)
 {
     const std::string program_version = "1.0.0";
 
-    const std::string program_full_name = argv[0];
+    const fs::path program_path(argv[0]);
     
-    const std::string program_name = get_program_name(program_full_name);
-    const std::string log_file_ext = ".log";
-    const std::string result_file_ext = ".txt";
+    const fs::path log_ext(".log");
+    const fs::path txt_ext(".txt");
 
     const unsigned int default_threads_num = 4;
-    const std::string default_directory_name = get_directory_name(program_full_name); 
-    const std::string default_log_file_name = program_name + log_file_ext; 
-    const std::string default_result_file_name = program_name + result_file_ext; 
-    const std::string default_config_file_to_use = default_directory_name + "../config_files/multiple_sources.conf";
+    const fs::path default_directory_path(program_path.parent_path()); 
+    const fs::path default_log_file_path(program_path.filename().replace_extension(log_ext)); 
+    const fs::path default_result_file_path(program_path.filename().replace_extension(txt_ext)); 
+    const fs::path config_file_relative_path("../config_files/multiple_sources.conf");
+    const fs::path default_config_file_to_use(default_directory_path / config_file_relative_path);
 
     std::string config_file_to_use;
     po::positional_options_description pos_options_desc;
@@ -49,18 +40,18 @@ int read_cmdline_parametrs(const int &argc, const char* const argv[], std::strin
         generic_options_desc.add_options()
             ("version,v", "print version string")
             ("help", "produce help message")    
-            ("config,c", po::value<std::string>(&config_file_to_use)->default_value(default_config_file_to_use),
+            ("config,c", po::value<std::string>(&config_file_to_use)->default_value(default_config_file_to_use.string()),
                     "name of a configuration file")
             ;
             
         // Declare a group of options that will be allowed both on command line and in config file
         po::options_description config_options_desc("Configuration");
         config_options_desc.add_options()
-            ("dir,d", po::value<std::string>(&directory_name)->default_value(default_directory_name),
+            ("dir,d", po::value<std::string>(&directory_name)->default_value(default_directory_path.string()),
                 "start directory where program needs to look for files (also in subfolders)")
-            ("log_file,l", po::value<std::string>(&log_file_name)->default_value(default_log_file_name), 
+            ("log_file,l", po::value<std::string>(&log_file_name)->default_value(default_log_file_path.string()), 
                 "name of log file ")
-            ("result_file,r", po::value<std::string>(&result_file_name)->default_value(default_result_file_name), 
+            ("result_file,r", po::value<std::string>(&result_file_name)->default_value(default_result_file_path.string()), 
                 "name of result file")
             ("threads,t", po::value<unsigned int>(&threads_num)->default_value(default_threads_num), 
                 "number of threads in the pool")
