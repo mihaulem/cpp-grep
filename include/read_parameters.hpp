@@ -14,4 +14,4 @@ std::string get_program_name(const std::string &);
 
 std::string get_directory_name(const std::string &);
 
-int read_cmdline_parametrs(const int &, const char* const [], std::string &, std::string &, std::string &, std::string &, unsigned int &);
+int read_cmdline_parametrs(const int &, const char* const [], std::string &, std::string &, std::string &, std::string &, uint &);

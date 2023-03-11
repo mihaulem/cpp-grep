@@ -11,8 +11,13 @@ std::ostream& operator<<(std::ostream& os, const std::vector<T>& v)
     return os;
 }
 
-int read_cmdline_parametrs(const int &argc, const char* const argv[], std::string &input_data, std::string &directory_name,
-                                            std::string &log_file_name, std::string &result_file_name, unsigned int &threads_num)
+int read_cmdline_parametrs( const int& argc, 
+                            const char* const argv[], 
+                            std::string& input_data, 
+                            std::string& directory_name,
+                            std::string& log_file_name, 
+                            std::string& result_file_name, 
+                            uint& threads_number)
 {
     const std::string program_version = "1.0.0";
 
@@ -21,7 +26,7 @@ int read_cmdline_parametrs(const int &argc, const char* const argv[], std::strin
     const fs::path log_ext(".log");
     const fs::path txt_ext(".txt");
 
-    const unsigned int default_threads_num = 4;
+    const uint default_threads_number = 4;
     const fs::path default_directory_path(program_path.parent_path()); 
     const fs::path default_log_file_path(program_path.filename().replace_extension(log_ext)); 
     const fs::path default_result_file_path(program_path.filename().replace_extension(txt_ext)); 
@@ -53,7 +58,7 @@ int read_cmdline_parametrs(const int &argc, const char* const argv[], std::strin
                 "name of log file ")
             ("result_file,r", po::value<std::string>(&result_file_name)->default_value(default_result_file_path.string()), 
                 "name of result file")
-            ("threads,t", po::value<unsigned int>(&threads_num)->default_value(default_threads_num), 
+            ("threads,t", po::value<uint>(&threads_number)->default_value(default_threads_number), 
                 "number of threads in the pool")
             ;
 
@@ -67,13 +72,13 @@ int read_cmdline_parametrs(const int &argc, const char* const argv[], std::strin
         config_file_options.add(config_options_desc).add(hidden_options_desc);
         visible_options.add(generic_options_desc).add(config_options_desc);
             
-        const char* version_temp_str = "version"; 
-        const char* help_temp_str = "help"; 
-        const char* input_data_temp_str = "input_data"; 
-        const char* dir_temp_str = "dir"; 
-        const char* log_file_temp_str = "log_file"; 
-        const char* result_file_temp_str = "result_file"; 
-        const char* threads_temp_str = "threads"; 
+        const char* version_temp_str{"version"}; 
+        const char* help_temp_str{"help"}; 
+        const char* input_data_temp_str{"input_data"}; 
+        const char* dir_temp_str{"dir"}; 
+        const char* log_file_temp_str{"log_file"}; 
+        const char* result_file_temp_str{"result_file"}; 
+        const char* threads_temp_str{"threads"}; 
 
         pos_options_desc.add(input_data_temp_str, -1);
 
@@ -119,11 +124,11 @@ int read_cmdline_parametrs(const int &argc, const char* const argv[], std::strin
         if (vm.count(result_file_temp_str))
             std::cout << "Result file:\t" << vm[result_file_temp_str].as<std::string>() << "\n";
         if (vm.count(threads_temp_str))
-            std::cout << "Threads:\t" << vm[threads_temp_str].as<unsigned int>() << "\n";
+            std::cout << "Threads:\t" << vm[threads_temp_str].as<uint>() << "\n";
         
         return 0;
     }
-    catch (const po::error &ex)
+    catch (const po::error& ex)
     {
         std::cerr << ex.what() << "\n";
         std::cout << "\n" << visible_options << "\n";
