@@ -8,7 +8,8 @@ ODIR = obj
 MAIN_OBJ = $(ODIR)/main.o
 READ_PARAMETRS_OBJ = $(ODIR)/read_parameters.o
 SEARCH_FILES_OBJ = $(ODIR)/search_files.o
-ALL_OBJS_BUT_MAIN = $(READ_PARAMETRS_OBJ) $(SEARCH_FILES_OBJ)
+OUTPUT_DATA_OBJ = $(ODIR)/output_data.o
+ALL_OBJS_BUT_MAIN = $(READ_PARAMETRS_OBJ) $(SEARCH_FILES_OBJ) $(OUTPUT_DATA_OBJ)
 
 $(BIN): $(MAIN_OBJ) $(ALL_OBJS_BUT_MAIN)
 	$(CXX) $(CPPFLAGS) $^ $(LIBS) -o $@  
@@ -21,10 +22,13 @@ $(READ_PARAMETRS_OBJ): read_parameters.cpp
 $(SEARCH_FILES_OBJ): search_files.cpp
 	$(CXX) $(CPPFLAGS) -c $< -o $@
 
+$(OUTPUT_DATA_OBJ): output_data.cpp 
+	$(CXX) $(CPPFLAGS) -c $< -o $@
+
 $(MAIN_OBJ): main.cpp $(ALL_OBJS_BUT_MAIN)
 	$(CXX) $(CPPFLAGS) -c $< -o $@
 
 .PHONY: clean
 
 clean:
-	rm -rf $(ODIR) main *.txt *.log
+	rm -rf $(ODIR) main
