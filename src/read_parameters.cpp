@@ -19,7 +19,7 @@ int read_cmdline_parametrs( const int& argc,
                             std::string& result_file_name, 
                             uint& threads_number)
 {
-    const std::string program_version = "1.0.0";
+    const std::string program_version = "1.0.1";
 
     const fs::path program_path(argv[0]);
     
@@ -44,7 +44,7 @@ int read_cmdline_parametrs( const int& argc,
         po::options_description generic_options_desc("Generic_options_desc options");
         generic_options_desc.add_options()
             ("version,v", "print version string")
-            ("help", "produce help message")    
+            ("help,h", "produce help message")    
             ("config,c", po::value<std::string>(&config_file_to_use)->default_value(default_config_file_to_use.string()),
                     "name of a configuration file")
             ;

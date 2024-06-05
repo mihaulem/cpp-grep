@@ -4,10 +4,11 @@
 
 namespace fs = boost::filesystem;
 
-
 std::string get_line_by_number(const std::string&, const int&);
 
-void print_output_to_cmd(   const uint&, 
+void print_output_to_cmd(   const uint&,
+                            const uint&,
+                            const uint&,
                             const std::string&,
                             const std::string&, 
                             const uint&, 

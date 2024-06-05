@@ -35,8 +35,10 @@ std::string get_line_by_number(const std::string& file_name, const int& line_num
 }
 
 void print_output_to_cmd( const uint& searched_files_number, 
+                          const uint& matched_files_number,
+                          const uint& matched_patterns_number,
                           const std::string& result_file_name, 
-                          const std::string& log_file_path,
+                          const std::string& log_file_name,
                           const uint& threads_number,
                           const uint& program_duration)
 {
@@ -44,7 +46,7 @@ void print_output_to_cmd( const uint& searched_files_number,
     std::cout << "Files with pattern: " << matched_files_number << "\n";
     std::cout << "Patterns number:    " << matched_patterns_number << "\n";
     std::cout << "Result file:        " << result_file_name << "\n";
-    std::cout << "Log file:           " << log_file_path << "\n";
+    std::cout << "Log file:           " << log_file_name << "\n";
     std::cout << "Used threads:       " << threads_number << "\n";
     std::cout << "Elapsed time:       " << program_duration << " miliseconds" << "\n";
 }

@@ -7,10 +7,6 @@
 #include <map>
 #include <algorithm>
 
-extern boost::mutex global_mutex;
-extern uint matched_files_number;
-extern uint matched_patterns_number;
-
 namespace fs = boost::filesystem;
 
 template <typename Vec>
@@ -19,17 +15,23 @@ bool compare_vectors(const Vec& a, const Vec& b)
     return a.second.size() > b.second.size();
 }
 
-void process_file(  const fs::path&, 
+const std::vector<uint> process_file(  const fs::path&,
+                    uint&,
+                    uint&,
                     std::map<const std::string, std::vector<uint>>&,
-                     const std::string&);
+                    const std::string&);
       
 void worker_thread( std::queue<fs::path>&, 
-                    boost::mutex&, 
+                    boost::mutex&,
+                    uint&,
+                    uint&, 
                     std::map<const std::string, std::vector<uint>>&,
                     std::map<const std::string, std::vector<std::string>>&, 
                     const std::string&);
 
 void process_files_with_thread_pool(const std::vector<fs::path>&, 
+                                    uint&,
+                                    uint&,
                                     std::map<const std::string, std::vector<uint>>&, 
                                     std::map<const std::string, std::vector<std::string>>&, 
                                     const std::string&, 

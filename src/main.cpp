@@ -23,16 +23,30 @@ int main(int argc, char *argv[])
     get_all_files_pathes(file_pathes, directory_name);
     uint searched_files_number = file_pathes.size();
 
+    uint matched_files_number{0};
+    uint matched_patterns_number{0};
     std::map<const std::string, std::vector<uint>> results_map;
     std::map<const std::string, std::vector<std::string>> logs_map;
 
-    process_files_with_thread_pool( file_pathes, results_map, logs_map, pattern, threads_number);
+    process_files_with_thread_pool( file_pathes, 
+                                    matched_files_number, 
+                                    matched_patterns_number, 
+                                    results_map, 
+                                    logs_map, 
+                                    pattern, 
+                                    threads_number);
 
     write_program_data(result_file_name, results_map, &write_data_to_result_file);
     write_program_data(log_file_name, logs_map, &write_data_to_log_file);
 
     uint program_duration = get_elapsed_time(timer_start, std::chrono::high_resolution_clock::now());
 
-    print_output_to_cmd(searched_files_number, result_file_name, log_file_name, threads_number, program_duration);
+    print_output_to_cmd(searched_files_number, 
+                        matched_files_number,
+                        matched_patterns_number,
+                        result_file_name, 
+                        log_file_name, 
+                        threads_number, 
+                        program_duration);
     return 0;
 }
