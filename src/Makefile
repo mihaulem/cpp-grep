@@ -1,5 +1,5 @@
 CXX = g++
-STD = -std=c++14
+STD = -std=c++20
 CPPFLAGS = -Wall -O3 -I../../include/
 LIBS = -lboost_program_options -lboost_filesystem -lboost_thread 
 BIN = main

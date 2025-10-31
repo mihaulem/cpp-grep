@@ -7,7 +7,7 @@ Grep, short for “global regular expression print”, is a command used for sea
 
 ## Technologies
 * Ubuntu 22.04.3 LTS on Windows 10 x86_64 
-* C++14
+* C++20
 * g++ 11.4.0
 * Boost
 * Bash
@@ -31,15 +31,15 @@ Than go to ./grep-r/src and run 'make', next commands will be executed:
 ```
 
 mkdir obj 
-g++ -std=c++14 -Wall -O3 -I../../include/ -c read_parameters.cpp -o obj/read_parameters.o
-g++ -std=c++14 -Wall -O3 -I../../include/ -c search_files.cpp -o obj/search_files.o
-g++ -std=c++14 -Wall -O3 -I../../include/ -c output_data.cpp -o obj/output_data.o
-g++ -std=c++14 -Wall -O3 -I../../include/ -c main.cpp -o obj/main.o
-g++ -std=c++14 -Wall -O3 -I../../include/ obj/main.o obj/read_parameters.o obj/search_files.o obj/output_data.o -lboost_program_options -lboost_filesystem -lboost_thread  -o main  
+g++ -std=c++20 -Wall -O3 -I../../include/ -c read_parameters.cpp -o obj/read_parameters.o
+g++ -std=c++20 -Wall -O3 -I../../include/ -c search_files.cpp -o obj/search_files.o
+g++ -std=c++20 -Wall -O3 -I../../include/ -c output_data.cpp -o obj/output_data.o
+g++ -std=c++20 -Wall -O3 -I../../include/ -c main.cpp -o obj/main.o
+g++ -std=c++20 -Wall -O3 -I../../include/ obj/main.o obj/read_parameters.o obj/search_files.o obj/output_data.o -lboost_program_options -lboost_filesystem -lboost_thread  -o main  
 
 ```
 
-Run 'make clean' if you want to remove compiled files, and than make to compile again 
+Run 'make clean' if you want to remove compiled files, and than 'make' to compile again 
 
 Now you can run ./main
 
