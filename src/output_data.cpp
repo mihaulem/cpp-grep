@@ -1,17 +1,6 @@
 #include "../include/search_files.hpp"
 #include "../include/output_data.hpp"
 
-void get_all_files_pathes(std::vector<fs::path>& file_pathes, std::string root_dir)
-{
-    fs::recursive_directory_iterator end_iter;
-    for (fs::recursive_directory_iterator it(root_dir); it != end_iter; ++it) 
-    {
-        if (fs::is_regular_file(*it)) 
-        {
-            file_pathes.push_back(*it);
-        }
-    }
-}
 
 std::string get_line_by_number(const std::string& file_name, const int& line_number)
 {

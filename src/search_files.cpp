@@ -2,6 +2,27 @@
 #include <boost/filesystem.hpp>
 #include "../include/search_files.hpp"
 
+bool has_forbidden_extension(const fs::path& path)
+{
+    static const std::vector<std::string> blocked = {".o", ".obj", ".exe", ".dll"};
+    auto ext = path.extension().string();
+    return std::find(blocked.begin(), blocked.end(), ext) != blocked.end();
+}
+
+void get_all_files_pathes(std::vector<fs::path>& file_paths, const  std::string& root_dir)
+{
+    for (const auto& entry : fs::recursive_directory_iterator(root_dir))
+    {
+        if (!fs::is_regular_file(entry))
+            continue;
+
+        if (has_forbidden_extension(entry.path()))
+            continue;
+
+        file_paths.push_back(entry.path());
+    }
+}
+
 std::vector<uint> process_file(const std::string& file_path_str, const std::string& pattern)
 {
     // processed_file processed_file_data{};

@@ -19,7 +19,7 @@ int read_cmdline_parametrs( const int& argc,
                             std::string& result_file_name, 
                             uint& threads_number)
 {
-    const std::string program_version = "1.0.1";
+    constexpr char program_version[] = "1.0.2";
 
     const fs::path program_path(argv[0]);
     
@@ -45,64 +45,85 @@ int read_cmdline_parametrs( const int& argc,
         generic_options_desc.add_options()
             ("version,v", "print version string")
             ("help,h", "produce help message")    
-            ("config,c", po::value<std::string>(&config_file_to_use)->default_value(default_config_file_to_use.string()),
-                    "name of a configuration file")
-            ;
+            ("config,c", 
+                po::value<std::string>(&config_file_to_use)
+                    ->default_value(default_config_file_to_use.string()),
+                    "name of a configuration file");
             
         // Declare a group of options that will be allowed both on command line and in config file
         po::options_description config_options_desc("Configuration");
         config_options_desc.add_options()
-            ("dir,d", po::value<std::string>(&directory_name)->default_value(default_directory_path.string()),
+            ("dir,d", 
+                po::value<std::string>(&directory_name)
+                    ->default_value(default_directory_path.string()),
                 "start directory where program needs to look for files (also in subfolders)")
-            ("log_file,l", po::value<std::string>(&log_file_name)->default_value(default_log_file_path.string()), 
+
+            ("log_file,l", 
+                po::value<std::string>(&log_file_name)
+                    ->default_value(default_log_file_path.string()), 
                 "name of log file ")
-            ("result_file,r", po::value<std::string>(&result_file_name)->default_value(default_result_file_path.string()), 
+
+            ("result_file,r", 
+                po::value<std::string>(&result_file_name)
+                    ->default_value(default_result_file_path.string()), 
                 "name of result file")
-            ("threads,t", po::value<uint>(&threads_number)->default_value(default_threads_number), 
-                "number of threads in the pool")
-            ;
+
+            ("threads,t", 
+                po::value<uint>(&threads_number)
+                    ->default_value(default_threads_number), 
+                "number of threads in the pool");
 
         // Hidden options, will be allowed both on command line and in config file, but will not be shown to the user.
         po::options_description hidden_options_desc("Hidden options");
-        hidden_options_desc.add_options()
-            ("input_data", po::value<std::string>(&input_data), "string to search")
-            ;
+        hidden_options_desc
+            .add_options()
+                ("input_data", po::value<std::string>(&input_data), "string to search");
 
-        cmdline_options.add(generic_options_desc).add(config_options_desc).add(hidden_options_desc);
-        config_file_options.add(config_options_desc).add(hidden_options_desc);
-        visible_options.add(generic_options_desc).add(config_options_desc);
+        cmdline_options
+            .add(generic_options_desc)
+            .add(config_options_desc)
+            .add(hidden_options_desc);
+
+        config_file_options
+            .add(config_options_desc)
+            .add(hidden_options_desc);
+
+        visible_options
+            .add(generic_options_desc)
+            .add(config_options_desc);
             
-        const char* version_temp_str{"version"}; 
-        const char* help_temp_str{"help"}; 
-        const char* input_data_temp_str{"input_data"}; 
-        const char* dir_temp_str{"dir"}; 
-        const char* log_file_temp_str{"log_file"}; 
-        const char* result_file_temp_str{"result_file"}; 
-        const char* threads_temp_str{"threads"}; 
+        constexpr char VERSION_OPT[]      = "version";
+        constexpr char HELP_OPT[]         = "help";
+        constexpr char INPUT_DATA_OPT[]   = "input_data";
+        constexpr char DIR_OPT[]          = "dir";
+        constexpr char LOG_FILE_OPT[]     = "log_file";
+        constexpr char RESULT_FILE_OPT[]  = "result_file";
+        constexpr char THREADS_OPT[]      = "threads";
 
-        pos_options_desc.add(input_data_temp_str, -1);
+        pos_options_desc.add(INPUT_DATA_OPT, -1);
 
         po::variables_map vm;
         po::store(po::command_line_parser(argc, argv).options(cmdline_options).positional(pos_options_desc).run(), vm);
         po::notify(vm);
 
-        if (vm.count(help_temp_str))
+        if (vm.count(HELP_OPT))
         {
             std::cout << visible_options << "\n";
             return 1;
         }
 
-        if (vm.count(version_temp_str))
+        if (vm.count(VERSION_OPT))
         {
             std::cout << "Version:\t" << program_version << "\n";
             return 1;
         }
 
         std::ifstream ifs(config_file_to_use.c_str());
+        
         if (!ifs)
         {
             std::cout << "Config file:\tnot found\n";
-            if (!vm.count(input_data_temp_str))
+            if (!vm.count(INPUT_DATA_OPT))
             {
                 std::cout << "Input data not passed in cmd-line nor found in config file" << "\n";
                 return 1;
@@ -115,17 +136,35 @@ int read_cmdline_parametrs( const int& argc,
             po::notify(vm);
         }
 
-        if (vm.count(input_data_temp_str))
-            std::cout << "Input data:\t" << vm[input_data_temp_str].as<std::string>() << "\n";
-        if (vm.count(dir_temp_str))
-            std::cout << "Directory:\t" << vm[dir_temp_str].as<std::string>() << "\n";
-        if (vm.count(log_file_temp_str))
-            std::cout << "Log file:\t" << vm[log_file_temp_str].as<std::string>() << "\n";
-        if (vm.count(result_file_temp_str))
-            std::cout << "Result file:\t" << vm[result_file_temp_str].as<std::string>() << "\n";
-        if (vm.count(threads_temp_str))
-            std::cout << "Threads:\t" << vm[threads_temp_str].as<uint>() << "\n";
-        
+        // help template function for outputting options
+        auto print_option = [&](const char* label, const std::string& key) 
+        {
+            if(vm.count(key))
+            {
+                try 
+                {
+                    std::cout << label << "\t" << vm[key].as<std::string>() << "\n";
+                }
+                catch(const std::exception&)
+                {
+                    try 
+                    {
+                        std::cout << label << "\t" << vm[key].as<unsigned int>() << "\n";
+                    } 
+                    catch (const std::exception&)
+                    {
+                        std::cout << label << "\t" << "(value present)" << "\n";
+                    };
+                }
+            }
+        };
+
+        print_option("Input data:", INPUT_DATA_OPT);
+        print_option("Directory:", DIR_OPT);
+        print_option("Log file:", LOG_FILE_OPT);
+        print_option("Result file:", RESULT_FILE_OPT);
+        print_option("Threads:", THREADS_OPT);
+
         return 0;
     }
     catch (const po::error& ex)
