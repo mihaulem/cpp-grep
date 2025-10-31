@@ -14,7 +14,6 @@ bool compare_vectors(const Vec& a, const Vec& b)
 {
     return a.second.size() > b.second.size();
 }
-//??????
 
 bool has_forbidden_extension(const fs::path&);
 

@@ -36,8 +36,12 @@ int main(int argc, char *argv[])
                                     pattern, 
                                     threads_number);
 
-    write_program_data(result_file_name, results_map, &write_data_to_result_file);
-    write_program_data(log_file_name, logs_map, &write_data_to_log_file);
+    // using generic lambdas to forward types to the template writers
+    write_program_data(result_file_name, results_map,
+        [](std::ofstream& f, auto& vec) { write_data_to_result_file(f, vec); });
+
+    write_program_data(log_file_name, logs_map,
+        [](std::ofstream& f, auto& vec) { write_data_to_log_file(f, vec); });
 
     uint program_duration = get_elapsed_time(timer_start, std::chrono::high_resolution_clock::now());
 

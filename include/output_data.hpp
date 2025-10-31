@@ -41,14 +41,19 @@ void write_data_to_log_file(std::ofstream& file, std::vector<std::pair<KeyType, 
     }
 }
 
-template<typename KeyType, typename ValueType>
+template<typename KeyType, typename ValueType, typename WriteFunc>
 void write_program_data(std::string &file_name, 
                         std::map<const KeyType, std::vector<ValueType>>& output_map, 
-                        void (*writing_func)(std::ofstream&, std::vector<std::pair<KeyType, std::vector<ValueType>>>&))
+                        WriteFunc writing_func)
 {
     // Sort the map by vector size
     std::vector<std::pair<KeyType, std::vector<ValueType>>> sorted_vector_of_pairs(output_map.begin(), output_map.end());
-    std::sort(sorted_vector_of_pairs.begin(), sorted_vector_of_pairs.end(), compare_vectors<std::pair<KeyType, std::vector<ValueType>>>);
+    std::sort(  sorted_vector_of_pairs.begin(), 
+                sorted_vector_of_pairs.end(), 
+                [](const auto& a, const auto& b) 
+                {
+                    return a.second.size() > b.second.size();
+                });
 
     std::ofstream file(file_name);
     if (!file.is_open()) 
