@@ -1,69 +1,67 @@
-#include <boost/filesystem.hpp>
+#include <filesystem>
 #include <iostream>
 #include <chrono>
 
-namespace fs = boost::filesystem;
+namespace fs = std::filesystem;
 
-std::string get_line_by_number(const std::string&, const int&);
-
-void print_output_to_cmd(   const uint&,
-                            const uint&,
-                            const uint&,
+void print_output_to_cmd(   const int&,
+                            const std::atomic_uint&,
+                            const std::atomic_uint&,
                             const std::string&,
                             const std::string&, 
-                            const uint&, 
-                            const uint&);
+                            const size_t&, 
+                            const int&);
 
 template<typename KeyType, typename ValueType>
-void write_data_to_result_file(std::ofstream& file, std::vector<std::pair<KeyType, std::vector<ValueType>>>& sorted_results_map)
+void write_data_to_result_file(std::ofstream& file, std::vector<std::pair<KeyType, std::vector<ValueType>>>& results)
 {
-    for (const auto& pair : sorted_results_map) 
+    std::sort(  results.begin(), 
+                results.end(), 
+                [](const auto& a, const auto& b) {return a.second.size() > b.second.size();});
+
+    for (const auto& pair : results) 
     {
-        for (const auto& i : pair.second) 
+        file << "In file: " << pair.first << "\n";
+        for (const auto& int_str_pair : pair.second) 
         {
-            file << pair.first << " : " <<  i << " : "  << get_line_by_number(pair.first, i) << "\n";
+            file << "\tLine"<< int_str_pair.first << " : " << int_str_pair.second << " : \n";
         }
         file << "\n";
     }
 }
 
 template<typename KeyType, typename ValueType>
-void write_data_to_log_file(std::ofstream& file, std::vector<std::pair<KeyType, std::vector<ValueType>>>& sorted_logs_map)
+void write_data_to_log_file(std::ofstream& file, std::vector<std::pair<KeyType, std::vector<ValueType>>>& logs)
 {
-    for (const auto& pair : sorted_logs_map) 
+
+    for (const auto& pair : logs) 
     {
-        file << pair.first << " : ";
-        for (const auto& i : pair.second) 
+        file << "[Thread "<<pair.first << "]\n";
+        for (const auto& int_str_pair : pair.second) 
         {
-            file << i << "; ";
+            file <<"\t"<< std::to_string(int_str_pair.first) <<" matches found in" << int_str_pair.second << std::endl;
         }
-        file << "\n";
+        file << std::endl;
     }
+
 }
 
 template<typename KeyType, typename ValueType, typename WriteFunc>
-void write_program_data(std::string &file_name, 
-                        std::map<const KeyType, std::vector<ValueType>>& output_map, 
+void write_program_data(const std::string& file_name, 
+                        std::vector<std::pair<KeyType, std::vector<ValueType>>>& data,
                         WriteFunc writing_func)
 {
-    // Sort the map by vector size
-    std::vector<std::pair<KeyType, std::vector<ValueType>>> sorted_vector_of_pairs(output_map.begin(), output_map.end());
-    std::sort(  sorted_vector_of_pairs.begin(), 
-                sorted_vector_of_pairs.end(), 
-                [](const auto& a, const auto& b) 
-                {
-                    return a.second.size() > b.second.size();
-                });
-
+    // Відкриття файлу
     std::ofstream file(file_name);
-    if (!file.is_open()) 
+    if (!file) 
     {
-        std::cerr << "Error: could not open file." << "\n";
+        std::cerr << "Error: could not open file: " << file_name << "\n";
+        return;
     }
 
-    writing_func(file, sorted_vector_of_pairs);
-    file.close();
+    // Викликаємо передану лямбду-записувач
+    writing_func(file, data);
 }
 
-uint get_elapsed_time(  const std::chrono::_V2::system_clock::time_point, 
+int get_elapsed_time(   const std::chrono::_V2::system_clock::time_point, 
                         const std::chrono::_V2::system_clock::time_point);

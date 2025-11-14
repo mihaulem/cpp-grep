@@ -1,7 +1,8 @@
 CXX = g++
 STD = -std=c++20
 CPPFLAGS = -Wall -O3 -I../../include/
-LIBS = -lboost_program_options -lboost_filesystem -lboost_thread 
+LDFLAGS = -pthread
+LIBS = -lboost_program_options
 BIN = main
 ODIR = obj
 
@@ -21,7 +22,7 @@ $(READ_PARAMETRS_OBJ): read_parameters.cpp
 	$(CXX) $(STD) $(CPPFLAGS) -c $< -o $@
 
 $(SEARCH_FILES_OBJ): search_files.cpp
-	$(CXX) $(STD) $(CPPFLAGS) -c $< -o $@
+	$(CXX) $(STD) $(CPPFLAGS) $(LDFLAGS) -c $< -o $@
 
 $(OUTPUT_DATA_OBJ): output_data.cpp 
 	$(CXX) $(STD) $(CPPFLAGS) -c $< -o $@
