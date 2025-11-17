@@ -32,8 +32,8 @@ int main(int argc, char *argv[])
 
     std::atomic_uint matched_files_count{0};
     std::atomic_uint matched_patterns_count{0};
-    std::vector<std::pair<std::string, std::vector<std::pair<int, std::string>>>> results;
-    std::vector<std::pair<std::string, std::vector<std::pair<int, std::string>>>> logs;
+    SearchResults results;
+    AllThreadLogs logs;
 
     process_files_with_thread_pool( file_paths, 
                                     matched_files_count, 
@@ -45,11 +45,9 @@ int main(int argc, char *argv[])
 
                                     
 //Output results
-    write_program_data(result_file_name, results,
-        [](std::ofstream& f, auto& vec) { write_data_to_result_file(f, vec); });
+    write_program_data(result_file_name, results, write_data_to_result_file);
 
-    write_program_data(log_file_name, logs,
-        [](std::ofstream& f, auto& vec) { write_data_to_log_file(f, vec); });
+    write_program_data(log_file_name, logs, write_data_to_log_file);
 
     const auto program_duration = get_elapsed_time(timer_start, std::chrono::high_resolution_clock::now());
 

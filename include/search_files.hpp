@@ -1,9 +1,7 @@
+#include "types.hpp"
 #include <iostream>
 #include <filesystem>
 #include <fstream>
-#include <queue>
-#include <vector>
-#include <map>
 #include <algorithm>
 #include <thread>
 #include <mutex>
@@ -21,25 +19,25 @@ bool has_forbidden_extension(const fs::path&);
 
 void get_all_files_paths(std::vector<fs::path>&, const std::string&);
       
-const std::vector<std::pair<int, std::string>> process_file(const std::string&, const std::string& );
+const FileMatches process_file(const std::string&, const std::string& );
 
 void worker_atomic( std::atomic_size_t&,
                     const std::vector<fs::path>&,
                     const std::string&,
-                    std::vector<std::pair<std::string, std::vector<std::pair<int, std::string>>>>&,
+                    SearchResults&,
                     std::mutex&,
-                    std::vector<std::pair<std::string, std::vector<std::pair<int, std::string>>>>&,
+                    AllThreadLogs&,
                     std::mutex&,
                     std::atomic_uint&,
                     std::atomic_uint&);
 
-void process_files_with_thread_pool( const std::vector<fs::path>&,
-                                     std::atomic_uint&,
-                                     std::atomic_uint&,
-                                     std::vector<std::pair<std::string, std::vector<std::pair<int, std::string>>>>&,
-                                     std::vector<std::pair<std::string, std::vector<std::pair<int, std::string>>>>&,
-                                     const std::string&,
-                                     const size_t);
+void process_files_with_thread_pool(const std::vector<fs::path>&,
+                                    std::atomic_uint&,
+                                    std::atomic_uint&,
+                                    SearchResults&,
+                                    AllThreadLogs&,
+                                    const std::string&,
+                                    const size_t);
 
 void delete_old_output_files(const std::string&, const std::string&);
  
