@@ -1,10 +1,12 @@
-#include "boost/program_options.hpp"
-#include "boost/filesystem/operations.hpp" // includes boost/filesystem/path.hpp
+// #include <boost/program_options.hpp>
+#include "cxxopts.hpp"
+#include <filesystem>
 #include <iostream>
 #include <fstream>
 #include <algorithm>    // std::copy
 #include <iterator>
 #include <vector>       
+#include <cstddef>
 
 // A helper function to simplify the main part.
 template<class T>
@@ -14,4 +16,10 @@ std::string get_program_name(const std::string &);
 
 std::string get_directory_name(const std::string &);
 
-int read_cmdline_parametrs(const int &, const char* const [], std::string &, std::string &, std::string &, std::string &, uint &);
+bool read_cmdline_parametrs( int argc,
+                             char* argv[],
+                             std::string& pattern,
+                             std::string& directory,
+                             std::string& log_file,
+                             std::string& result_file,
+                             size_t& threads);

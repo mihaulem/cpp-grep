@@ -1,45 +1,30 @@
-#include <boost/thread.hpp>
-#include <boost/filesystem.hpp>
-#include <boost/lexical_cast.hpp>
+#include "types.hpp"
 #include <iostream>
-#include <queue>
-#include <vector>
-#include <map>
+#include <filesystem>
+#include <fstream>
 #include <algorithm>
+#include <thread>
+#include <mutex>
+#include <atomic>
 
-namespace fs = boost::filesystem;
+namespace fs = std::filesystem;
+
+constexpr size_t MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 MB
 
 template <typename Vec>
 bool compare_vectors(const Vec& a, const Vec& b)
 {
     return a.second.size() > b.second.size();
 }
-//??????
 
-bool has_forbidden_extension(const fs::path&);
+void get_all_files_paths(std::vector<fs::path>&, const std::string&);
 
-void get_all_files_pathes(std::vector<fs::path>&, const std::string&);
-
-const std::vector<uint> process_file(   const fs::path&,
-                                        uint&,
-                                        uint&,
-                                        std::map<const std::string, std::vector<uint>>&,
-                                        const std::string&);
-      
-void worker_thread( std::queue<fs::path>&, 
-                    boost::mutex&,
-                    uint&,
-                    uint&, 
-                    std::map<const std::string, std::vector<uint>>&,
-                    std::map<const std::string, std::vector<std::string>>&, 
-                    const std::string&);
-
-void process_files_with_thread_pool(const std::vector<fs::path>&, 
-                                    uint&,
-                                    uint&,
-                                    std::map<const std::string, std::vector<uint>>&, 
-                                    std::map<const std::string, std::vector<std::string>>&, 
-                                    const std::string&, 
-                                    const uint&);
+void process_files_with_thread_pool(const std::vector<fs::path>&,
+                                    std::atomic_uint&,
+                                    std::atomic_uint&,
+                                    SearchResults&,
+                                    AllThreadLogs&,
+                                    const std::string&,
+                                    const size_t);
 
 void delete_old_output_files(const std::string&, const std::string&);
