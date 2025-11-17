@@ -24,8 +24,6 @@ int main(int argc, char *argv[])
 //Start processing files
     const auto timer_start = std::chrono::high_resolution_clock::now();
 
-    delete_old_output_files(log_file_name, result_file_name);
-
     std::vector<fs::path> file_paths; 
     get_all_files_paths(file_paths, directory_name);
     int searched_files_count = file_paths.size();

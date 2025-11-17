@@ -1,8 +1,6 @@
 #include "../include/search_files.hpp"
 
-constexpr size_t MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 MB
-
-bool has_forbidden_extension(const fs::path& path)
+static bool has_forbidden_extension(const fs::path& path)
 {
     static const std::vector<std::string> blocked = {".o", ".obj", ".exe", ".dll"};
     auto ext = path.extension().string();
@@ -30,7 +28,7 @@ void get_all_files_paths(std::vector<fs::path>& file_paths, const std::string& r
     }
 }
 
-const FileMatches process_file(const std::string& file_path_str, const std::string& pattern)
+static const FileMatches process_file(const std::string& file_path_str, const std::string& pattern)
 {
     std::ifstream file(file_path_str, std::ifstream::in);
     int line_number{1};
@@ -55,7 +53,7 @@ const FileMatches process_file(const std::string& file_path_str, const std::stri
     return matched_pattern_lines;
 }
 
-void worker_atomic( std::atomic_size_t& index,
+static void worker_atomic( std::atomic_size_t& index,
                     const std::vector<fs::path>& files,
                     const std::string& pattern,
                     SearchResults& results,
@@ -137,12 +135,4 @@ void process_files_with_thread_pool(const std::vector<fs::path>& files_paths,
     }
 
     for (auto& t : threads) {t.join();}
-}
-
-void delete_old_output_files(const std::string& result_file_name, const std::string& log_file_name)
-{
-    fs::path result_file_path(result_file_name);
-    fs::path log_file_path(log_file_name);
-    if (fs::exists(result_file_path)) {fs::remove(result_file_path);}
-    if (fs::exists(log_file_path)) {fs::remove(log_file_path);}
 }

@@ -1,7 +1,5 @@
 #include "../include/read_parameters.hpp"
 
-
-// namespace po = boost::program_options;
 namespace fs = std::filesystem;                   
 
 // A helper function to simplify the main part.
