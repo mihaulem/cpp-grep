@@ -44,4 +44,22 @@ asan: CXXFLAGS += -fsanitize=address,undefined -g -O1
 asan: LDFLAGS  += -fsanitize=address,undefined
 asan: clean $(BIN)
 
+# ===========================================
+#           Unit test targets (Catch2)
+# ===========================================
+
+TEST_DIR := tests
+TEST_BIN := test_run
+TEST_SRC := $(wildcard $(TEST_DIR)/*.cpp)
+TEST_SOURCES := $(filter-out $(SRC_DIR)/main.cpp, $(wildcard $(SRC_DIR)/*.cpp))
+
+test: $(TEST_BIN)
+	./$(TEST_BIN)
+
+$(TEST_BIN): $(TEST_SRC)
+	$(CXX) $(CXXFLAGS) \
+	-Iinclude -I$(TEST_DIR) \
+	$(TEST_SRC) $(TEST_SOURCES) \
+	-o $(TEST_BIN)
+	
 .PHONY: all clean run debug asan

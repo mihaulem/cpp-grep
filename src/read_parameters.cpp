@@ -70,11 +70,11 @@ bool read_cmdline_parametrs(int argc,
         threads     = result["threads"].as<size_t>();
 
 
-        return false;  // SUCCESS
+        return true;  // SUCCESS
     }
     catch (const std::exception& e)
     {
         std::cerr << "Exception while parsing options: " << e.what() << "\n";
-        return true;
+        return false; // FAILURE
     }
 }

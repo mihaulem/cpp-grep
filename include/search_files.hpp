@@ -1,7 +1,7 @@
 #include "types.hpp"
 #include <iostream>
-#include <filesystem>
 #include <fstream>
+#include <optional>
 #include <algorithm>
 #include <thread>
 #include <mutex>
@@ -17,9 +17,13 @@ bool compare_vectors(const Vec& a, const Vec& b)
     return a.second.size() > b.second.size();
 }
 
-void get_all_files_paths(std::vector<fs::path>&, const std::string&);
+FilePaths collect_file_paths(const fs::path&);
 
-void process_files_with_thread_pool(const std::vector<fs::path>&,
+void scan_dir(const fs::path&, FilePaths&, ErrorLogEntryList&, std::error_code&);
+
+const std::optional<FileMatches> process_file(const std::filesystem::path&, const std::string&);
+
+void process_files_with_thread_pool(const FilePaths&,
                                     std::atomic_uint&,
                                     std::atomic_uint&,
                                     SearchResults&,

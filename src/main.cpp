@@ -10,7 +10,7 @@ int main(int argc, char *argv[])
     std::string input_data, directory_name, log_file_name, result_file_name;
     size_t threads_count;
 
-    if (read_cmdline_parametrs( argc, 
+    if (!read_cmdline_parametrs( argc, 
                                 argv, 
                                 input_data, 
                                 directory_name, 
@@ -20,16 +20,16 @@ int main(int argc, char *argv[])
     {return EXIT_FAILURE;}
 
     const std::string pattern = input_data; 
+    const fs::path root_dir(directory_name);
 
 //Start processing files
     const auto timer_start = std::chrono::high_resolution_clock::now();
 
-    std::vector<fs::path> file_paths; 
-    get_all_files_paths(file_paths, directory_name);
+    FilePaths file_paths = collect_file_paths(root_dir);
+
     int searched_files_count = file_paths.size();
 
-    std::atomic_uint matched_files_count{0};
-    std::atomic_uint matched_patterns_count{0};
+    std::atomic_uint matched_files_count{0}, matched_patterns_count{0};
     SearchResults results;
     AllThreadLogs logs;
 
@@ -40,11 +40,9 @@ int main(int argc, char *argv[])
                                     logs, 
                                     pattern, 
                                     threads_count);
-
-                                    
+                            
 //Output results
     write_program_data(result_file_name, results, write_data_to_result_file);
-
     write_program_data(log_file_name, logs, write_data_to_log_file);
 
     const auto program_duration = get_elapsed_time(timer_start, std::chrono::high_resolution_clock::now());

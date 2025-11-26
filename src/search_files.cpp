@@ -7,46 +7,177 @@ static bool has_forbidden_extension(const fs::path& path)
     return std::find(blocked.begin(), blocked.end(), ext) != blocked.end();
 }
 
-void get_all_files_paths(std::vector<fs::path>& file_paths, const std::string& root_dir)
+FilePaths collect_file_paths(const fs::path& root_dir)
 {
-    try 
-    {
-        for (const auto& entry : fs::recursive_directory_iterator(root_dir, fs::directory_options::skip_permission_denied))
-        {
-            const auto p = entry.path();
+    FilePaths file_paths;
+    ErrorLogEntryList denied_entries;
+    std::error_code ec;
+    scan_dir(root_dir, file_paths, denied_entries, ec);
 
-            if (fs::is_regular_file(p) && !has_forbidden_extension(p) && fs::file_size(p) < MAX_FILE_SIZE)
-            {
-                file_paths.push_back(p);
-            }
-        }
-    }
-    catch (const fs::filesystem_error& e) 
+    if (ec) 
     {
-        std::cerr << "Error scanning '" << root_dir
-                  << "': " << e.code().message() << "\n";
+        denied_entries.emplace_back(
+            scan_err::status_failure,
+            "Failed to scan root directory: " + root_dir.string() + " : " + ec.message());
+    }
+
+    
+    return file_paths;
+}
+
+static bool is_directory_accessible(const fs::path& dir, ErrorLogEntryList& denied, std::error_code& ec)
+{
+    ec.clear();
+    fs::file_status st = fs::status(dir, ec);
+
+    if (ec) 
+    {
+        denied.emplace_back(
+            scan_err::status_failure,
+            "Failed to stat: " + dir.string() + " : " + ec.message());
+        return false;
+    }
+
+    if (!fs::is_directory(st)) {return false;}
+
+    auto perms = st.permissions();
+    bool can_enter =
+        (perms & fs::perms::owner_exec) != fs::perms::none ||
+        (perms & fs::perms::group_exec) != fs::perms::none ||
+        (perms & fs::perms::others_exec) != fs::perms::none;
+
+    if (!can_enter) 
+    {
+        denied.emplace_back(
+            scan_err::directory_permission,
+            "Permission denied (enter): " + dir.string());
+        return false;
+    }
+
+    return true;
+}
+
+
+static void handle_file_entry(const fs::path& p, ErrorLogEntryList& denied, FilePaths& out)
+{
+    std::error_code ec;
+    fs::file_status st = fs::status(p, ec);
+
+    if (ec) 
+    {
+        denied.emplace_back(
+            scan_err::status_failure,
+            "Failed to stat entry: " + p.string() + " : " + ec.message());
+        return;
+    }
+
+    if (!fs::is_regular_file(st)) {return;}
+
+    if (has_forbidden_extension(p)) {return;}
+
+    std::error_code size_ec;
+    auto size = fs::file_size(p, size_ec);
+
+    if (size_ec) 
+    {
+        denied.emplace_back(
+            scan_err::file_permission,
+            "Failed to get size: " + p.string() + " : " + size_ec.message());
+        return;
+    }
+
+    if (size > MAX_FILE_SIZE) {return;}
+
+    out.push_back(p);
+}
+
+static void handle_directory_child( const fs::path& child, 
+                                    FilePaths& out, 
+                                    ErrorLogEntryList& denied, 
+                                    std::error_code& ec)
+{
+    if (!is_directory_accessible(child, denied, ec)) {return;}
+
+    scan_dir(child, out, denied, ec);
+
+    if (ec) 
+    {
+        denied.emplace_back(
+            scan_err::iteration_failure,
+            "Error iterating directory: " + child.string() + " : " + ec.message());
+        ec.clear();
     }
 }
 
-static const FileMatches process_file(const std::string& file_path_str, const std::string& pattern)
+void scan_dir(  const fs::path& dir,
+                FilePaths& out,
+                ErrorLogEntryList& denied,
+                std::error_code& ec)
 {
-    std::ifstream file(file_path_str, std::ifstream::in);
+    if (!is_directory_accessible(dir, denied, ec)) {return;}
+
+    for (auto it = fs::directory_iterator(dir, ec);
+         !ec && it != fs::directory_iterator();
+         it.increment(ec))
+    {
+        const fs::path p = it->path();
+
+        std::error_code st_ec;
+        fs::file_status st = fs::status(p, st_ec);
+
+        if (st_ec) 
+        {
+            denied.emplace_back(
+                scan_err::status_failure,
+                "Failed to stat entry: " + p.string() + " : " + st_ec.message());
+            continue;
+        }
+
+        if (fs::is_directory(st)) 
+            {handle_directory_child(p, out, denied, ec);} 
+        else 
+            {handle_file_entry(p, denied, out);}
+    }
+
+    if (ec) 
+    {
+        denied.emplace_back(
+            scan_err::iteration_failure,
+            "Error reading directory: " + dir.string() + " : " + ec.message());
+        ec.clear();
+    }
+}
+
+
+const std::optional<FileMatches> process_file(const std::filesystem::path& file_path, const std::string& pattern)
+{
+    std::error_code ec;
+
+    // 1. check accessibility
+    fs::file_status stat = fs::status(file_path, ec);
+    if (ec) {return std::nullopt;}
+
+    fs::perms perm = stat.permissions();
+    const bool can_read =
+        (perm & fs::perms::owner_read) != fs::perms::none ||
+        (perm & fs::perms::group_read) != fs::perms::none ||
+        (perm & fs::perms::others_read) != fs::perms::none;
+
+    if (!can_read) {return std::nullopt;}
+
+    // 2. try to open file
+    std::ifstream file(file_path, std::ifstream::in);
+
+    if (!file.is_open()) {return std::nullopt;}
+
     int line_number{1};
     std::string line;
     FileMatches matched_pattern_lines;
 
-    if (!file.is_open()) 
-    {
-        std::cerr << "Error: could not open file " << file_path_str << "\n";
-        return matched_pattern_lines;
-    }
-
     while (std::getline(file, line)) 
     {
         if (line.find(pattern) != std::string::npos) 
-        {
-            matched_pattern_lines.emplace_back(line_number, line);
-        }
+            {matched_pattern_lines.emplace_back(line_number, line);}
         line_number++;
     }
 
@@ -54,7 +185,7 @@ static const FileMatches process_file(const std::string& file_path_str, const st
 }
 
 static void worker_atomic( std::atomic_size_t& index,
-                    const std::vector<fs::path>& files,
+                    const FilePaths& files,
                     const std::string& pattern,
                     SearchResults& results,
                     std::mutex& results_mutex,
@@ -73,8 +204,18 @@ static void worker_atomic( std::atomic_size_t& index,
         size_t i = index.fetch_add(1, std::memory_order_relaxed);
         if (i >= total_files_count) {break;}
 
+        std::optional<FileMatches> matches_opt = process_file(files[i], pattern);
         const std::string file_name = files[i].string();
-        FileMatches matches = process_file(file_name, pattern);
+
+        if (!matches_opt) 
+        {
+            // File couldn't be opened
+            local_logs.emplace_back(scan_err::file_permission, "Permission denied: " + file_name);
+            // do not add results, do not increment counters
+            continue; 
+        }
+
+        FileMatches& matches = *matches_opt;
         const size_t match_count = matches.size();
 
         if (match_count > 0) 
@@ -105,7 +246,7 @@ static void worker_atomic( std::atomic_size_t& index,
     }
 }
 
-void process_files_with_thread_pool(const std::vector<fs::path>& files_paths,
+void process_files_with_thread_pool(const FilePaths& files_paths,
                                     std::atomic_uint& matched_files_count,
                                     std::atomic_uint& matched_patterns_count,
                                     SearchResults& results,
