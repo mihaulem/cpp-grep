@@ -10,7 +10,7 @@ int main(int argc, char *argv[])
     std::string input_data, directory_name, log_file_name, result_file_name;
     size_t threads_count;
 
-    if (!read_cmdline_parametrs( argc, 
+    if (!read_cmdline_parameters( argc, 
                                 argv, 
                                 input_data, 
                                 directory_name, 
@@ -23,37 +23,33 @@ int main(int argc, char *argv[])
     const fs::path root_dir(directory_name);
 
 //Start processing files
-    const auto timer_start = std::chrono::high_resolution_clock::now();
-
-    FilePaths file_paths = collect_file_paths(root_dir);
-
-    int searched_files_count = file_paths.size();
-
-    std::atomic_uint matched_files_count{0}, matched_patterns_count{0};
-    SearchResults results;
-    AllThreadLogs logs;
-
-    process_files_with_thread_pool( file_paths, 
-                                    matched_files_count, 
-                                    matched_patterns_count, 
-                                    results, 
-                                    logs, 
+    const auto timer_start = Clock::now();
+    FsScanResult fs_scan = collect_file_paths(root_dir);
+    SearchRunResult search_result;
+    
+    process_files_with_thread_pool( fs_scan.files, 
+                                    search_result,
                                     pattern, 
                                     threads_count);
                             
 //Output results
-    write_program_data(result_file_name, results, write_data_to_result_file);
-    write_program_data(log_file_name, logs, write_data_to_log_file);
+write_file(result_file_name,
+    [&](auto& out){ write_data_to_result_file(out, search_result.results); });
 
-    const auto program_duration = get_elapsed_time(timer_start, std::chrono::high_resolution_clock::now());
+write_file(log_file_name,
+    [&](auto& out){ write_data_to_log_file(out, fs_scan.scan_errors, search_result); });
 
-    print_output_to_cmd(searched_files_count, 
-                        matched_files_count, 
-                        matched_patterns_count,
-                        result_file_name, 
-                        log_file_name, 
-                        threads_count, 
-                        program_duration);
+    ProgramSummary summary{
+        fs_scan.files.size(),
+        search_result.matched_files,
+        search_result.matched_patterns,
+        get_elapsed_time(timer_start, Clock::now()),
+        threads_count,
+        result_file_name,
+        log_file_name
+    };
+
+    print_output_to_cmd(summary);
 
     return EXIT_SUCCESS;
 }

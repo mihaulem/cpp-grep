@@ -1,57 +1,70 @@
 #include "../include/output_data.hpp"
 
-void print_output_to_cmd( const int& searched_files_count, 
-                          const std::atomic_uint& matched_files_count,
-                          const std::atomic_uint& matched_patterns_count,
-                          const std::string& result_file_name, 
-                          const std::string& log_file_name,
-                          const size_t& threads_count,
-                          const int& program_duration)
+void write_data_to_result_file(std::ofstream& out, const SearchResults& results)
 {
-    std::cout << "Searched files:     " << searched_files_count << "\n";
-    std::cout << "Files with pattern: " << matched_files_count << "\n";
-    std::cout << "Patterns count:    "  << matched_patterns_count << "\n";
-    std::cout << "Result file:        " << result_file_name << "\n";
-    std::cout << "Log file:           " << log_file_name << "\n";
-    std::cout << "Used threads:       " << threads_count << "\n";
-    std::cout << "Elapsed time:       " << program_duration << " miliseconds" << "\n";
-}
-
-void write_data_to_result_file(std::ofstream& file, SearchResults& results)
-{
-    std::sort(  results.begin(), 
-                results.end(), 
-                [](const auto& a, const auto& b) {return a.second.size() > b.second.size();});
-
-    for (const auto& pair : results) 
+    if (results.empty()) 
     {
-        file << "In file: " << pair.first << "\n";
-        for (const auto& int_str_pair : pair.second) 
+        out << "No matches found.\n";
+        return;
+    }
+
+    std::vector<std::pair<std::string, FileMatches>> sorted(results);
+    std::sort(sorted.begin(), sorted.end(),
+              [](auto& a, auto& b) { return a.second.size() > b.second.size(); });
+
+    for (const auto& [filename, matches] : sorted)
+    {
+        out << "In file: " << filename << "\n";
+        for (const auto& [line_num, text] : matches)
         {
-            file << "\tLine"<< int_str_pair.first << " : " << int_str_pair.second << " : \n";
+            out << "  Line " << line_num << ": " << text << "\n";
         }
-        file << "\n";
+        out << "--------------------------------\n";
     }
 }
 
-
-void write_data_to_log_file(std::ofstream& file, AllThreadLogs& logs)
+void write_data_to_log_file(std::ofstream& out,
+                            const ErrorLogEntryList& scan_errors,
+                            const SearchRunResult& run_results)
 {
-
-    for (const auto& pair : logs) 
-    {
-        file << "[Thread "<<pair.first << "] searched in "<<pair.second.size() << " files\n";
-        for (const auto& int_str_pair : pair.second) 
-        {
-            file <<"\t"<< std::to_string(int_str_pair.first) <<" matches found in" << int_str_pair.second << std::endl;
-        }
-        file << std::endl;
+    if (!scan_errors.empty()) {
+        out << "[SCAN ERRORS]\n";
+        for (const auto& err : scan_errors)
+            out << "  (" << err.code << ") " << err.message << "\n";
+        out << "\n";
     }
 
+    if (!run_results.file_read_errors.empty()) {
+        out << "[FILE READ ERRORS]\n";
+        for (const auto& err : run_results.file_read_errors)
+            out << "  (" << err.code << ") " << err.message << "\n";
+        out << "\n";
+    }
+
+    out << "[THREAD LOGS]\n";
+    for (const auto& [thread_id, logs] : run_results.thread_logs)
+    {
+        out << "[Thread " << thread_id << "]\n";
+        for (const auto& [match_count, file_path ] : logs)
+            out << "  " << match_count << " matches in: " << file_path  << "\n";
+
+        out << "\n";
+    }
 }
 
-int get_elapsed_time(  const std::chrono::_V2::system_clock::time_point timer_start, 
-                        const std::chrono::_V2::system_clock::time_point timer_end)
+long long get_elapsed_time(  const TimePoint timer_start, 
+                        const TimePoint timer_end)
 {
-    return (std::chrono::duration_cast<std::chrono::milliseconds>(timer_end - timer_start)).count(); 
+    return (std::chrono::duration_cast<Milliseconds>(timer_end - timer_start)).count(); 
+}
+
+void print_output_to_cmd(const ProgramSummary& summary)
+{
+    std::cout << "Searched files:     " << summary.searched_files << "\n";
+    std::cout << "Files with pattern: " << summary.matched_files << "\n";
+    std::cout << "Patterns count:     "  << summary.matched_patterns << "\n";
+    std::cout << "Result file:        " << summary.result_file << "\n";
+    std::cout << "Log file:           " << summary.log_file << "\n";
+    std::cout << "Used threads:       " << summary.used_threads << "\n";
+    std::cout << "Elapsed time:       " << summary.elapsed_ms << " milliseconds" << "\n";
 }

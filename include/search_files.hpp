@@ -1,11 +1,9 @@
 #include "types.hpp"
 #include <iostream>
 #include <fstream>
-#include <optional>
 #include <algorithm>
-#include <thread>
 #include <mutex>
-#include <atomic>
+#include <thread>
 
 namespace fs = std::filesystem;
 
@@ -17,17 +15,14 @@ bool compare_vectors(const Vec& a, const Vec& b)
     return a.second.size() > b.second.size();
 }
 
-FilePaths collect_file_paths(const fs::path&);
+FsScanResult collect_file_paths(const fs::path&);
 
-void scan_dir(const fs::path&, FilePaths&, ErrorLogEntryList&, std::error_code&);
+void scan_dir(const fs::path&, FsScanResult&, std::error_code&);
 
-const std::optional<FileMatches> process_file(const std::filesystem::path&, const std::string&);
+const ProcessFileResult process_file(const std::filesystem::path&, const std::string&);
 
 void process_files_with_thread_pool(const FilePaths&,
-                                    std::atomic_uint&,
-                                    std::atomic_uint&,
-                                    SearchResults&,
-                                    AllThreadLogs&,
+                                    SearchRunResult&,
                                     const std::string&,
                                     const size_t);
 

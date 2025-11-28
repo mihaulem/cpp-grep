@@ -2,14 +2,6 @@
 
 namespace fs = std::filesystem;                   
 
-// A helper function to simplify the main part.
-template<class T>
-std::ostream& operator<<(std::ostream& os, const std::vector<T>& v)
-{
-    copy(v.begin(), v.end(), std::ostream_iterator<T>(os, " ")); 
-    return os;
-}
-
 static void print_help_and_exit(const cxxopts::Options& opts)
 {
     std::cout << opts.help() << "\n";
@@ -70,11 +62,11 @@ bool read_cmdline_parametrs(int argc,
         threads     = result["threads"].as<size_t>();
 
 
-        return true;  // SUCCESS
+        return true;
     }
     catch (const std::exception& e)
     {
         std::cerr << "Exception while parsing options: " << e.what() << "\n";
-        return false; // FAILURE
+        return false;
     }
 }
