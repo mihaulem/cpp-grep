@@ -2,7 +2,7 @@
 
 static bool has_forbidden_extension(const fs::path& file)
 {
-    static const std::vector<std::string> blocked = {".o", ".obj", ".exe", ".dll"};
+    static const std::vector<std::string> blocked = {".o", ".a", ".so", ".obj", ".exe", ".dll", ".bin", ".tmp"};
     auto ext = file.extension().string();
     return std::find(blocked.begin(), blocked.end(), ext) != blocked.end();
 }
