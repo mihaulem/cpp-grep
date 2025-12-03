@@ -20,7 +20,6 @@ FsScanResult collect_file_paths(const fs::path& root_dir)
             "Failed to scan root directory: " + root_dir.string() + " : " + ec.message());
     }
 
-    
     return scan_result;
 }
 

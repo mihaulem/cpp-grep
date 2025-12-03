@@ -1,0 +1,162 @@
+#include "catch.hpp"
+
+#include "../include/search_files.hpp"
+#include "temp_utils.hpp"
+
+TEST_CASE("process_file: empty pattern matches every line")
+{
+    TempFile temp("t_empty_pattern.txt",
+        "first\n"
+        "second\n"
+        "third\n");
+
+    ProcessFileResult res = process_file(temp.path, "");
+
+    REQUIRE_FALSE(res.error.has_value());
+    REQUIRE(res.matches.has_value());
+    REQUIRE(res.matches->size() == 3);
+}
+
+TEST_CASE("process_file: one match first line")
+{
+    TempFile temp("t1.txt", "hello\nworld\n");
+
+    ProcessFileResult res = process_file(temp.path, "hello");
+
+    REQUIRE(res.error == std::nullopt);
+    REQUIRE(res.matches.has_value());
+    REQUIRE(res.matches->size() == 1);
+    REQUIRE(res.matches->at(0).first == 1);
+    REQUIRE(res.matches->at(0).second == "hello");
+}
+
+TEST_CASE("process_file: pattern present only as partial token")
+{
+    TempFile temp("t_partial.txt",
+        "helloworld\n"
+        "hello world\n");
+
+    ProcessFileResult res = process_file(temp.path, "hello ");
+
+    REQUIRE_FALSE(res.error.has_value());
+    REQUIRE(res.matches.has_value());
+    REQUIRE(res.matches->size() == 1);
+
+    REQUIRE((*res.matches)[0].first == 2);
+    REQUIRE((*res.matches)[0].second == "hello world");
+}
+
+TEST_CASE("process_file: multiple matches in one line")
+{
+    TempFile temp("t2.txt",
+        "hello world; hello world; hello world;\n");
+
+    ProcessFileResult res = process_file(temp.path, "hello");
+
+    REQUIRE_FALSE(res.error.has_value());
+    REQUIRE(res.matches.has_value());
+    REQUIRE(res.matches->size() == 1);
+    REQUIRE((*res.matches)[0].first == 1);
+    REQUIRE((*res.matches)[0].second ==
+        "hello world; hello world; hello world;");
+}
+
+TEST_CASE("process_file: multiple matches different lines")
+{
+    TempFile temp("t3.txt",
+        "first hello world\n"
+        "no world\n"
+        "second hello world\n");
+
+    ProcessFileResult res = process_file(temp.path, "hello");
+
+    REQUIRE_FALSE(res.error.has_value());
+    REQUIRE(res.matches.has_value());
+    REQUIRE(res.matches->size() == 2);
+
+    REQUIRE((*res.matches)[0].first == 1);
+    REQUIRE((*res.matches)[0].second == "first hello world");
+
+    REQUIRE((*res.matches)[1].first == 3);
+    REQUIRE((*res.matches)[1].second == "second hello world");
+}
+
+TEST_CASE("process_file: pattern contains special characters")
+{
+    TempFile temp("t_special.txt",
+        "a.c\n"
+        "a*c\n"
+        "a[c]\n");
+
+    ProcessFileResult res = process_file(temp.path, "a*c");
+
+    REQUIRE_FALSE(res.error.has_value());
+    REQUIRE(res.matches.has_value());
+    REQUIRE(res.matches->size() == 1);
+    REQUIRE((*res.matches)[0].second == "a*c");
+}
+
+
+TEST_CASE("process_file: no matches")
+{
+    TempFile temp("t4.txt", "aaa\nbbb\nccc\n");
+
+    ProcessFileResult res = process_file(temp.path, "hello");
+
+    REQUIRE_FALSE(res.error.has_value());
+    REQUIRE(res.matches.has_value());
+    REQUIRE(res.matches->empty());
+}
+
+TEST_CASE("process_file: empty file")
+{
+    TempFile temp("t5.txt", "");
+
+    ProcessFileResult res = process_file(temp.path, "hello");
+
+    REQUIRE_FALSE(res.error.has_value());
+    REQUIRE(res.matches.has_value());
+    REQUIRE(res.matches->empty());
+}
+
+TEST_CASE("process_file: missing file")
+{
+    ProcessFileResult res = process_file("no_such_file_123.txt", "hello");
+
+    REQUIRE_FALSE(res.matches.has_value());
+    REQUIRE(res.error.has_value());
+}
+
+TEST_CASE("process_file: returns error for unreadable file")
+{
+    TempDir dir("unreadable_file_test");
+
+    auto file_path = dir.path / "secret.txt";
+    {
+        std::ofstream out(file_path);
+        out << "this should not be readable";
+    }
+
+#ifdef __linux__
+    fs::permissions(file_path,
+                    fs::perms::none,
+                    fs::perm_options::replace);
+#endif
+
+    ProcessFileResult res = process_file(file_path, "secret");
+
+#ifdef __linux__
+    REQUIRE_FALSE(res.matches.has_value());
+    REQUIRE(res.error.has_value());
+#else
+    // On Windows perms don't behave reliably
+    if (res.matches.has_value())
+        REQUIRE(res.matches->empty());
+#endif
+
+#ifdef __linux__
+    fs::permissions(file_path,
+                    fs::perms::owner_all,
+                    fs::perm_options::replace);
+#endif
+}
