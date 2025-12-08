@@ -1,8 +1,8 @@
-#include "catch.hpp"
 #include "../include/search_files.hpp"
+#include "catch.hpp"
 #include "temp_utils.hpp"
-#include <set>
 #include <map>
+#include <set>
 
 TEST_CASE("process_files_with_thread_pool: single file, single match, single thread")
 {
@@ -15,7 +15,7 @@ TEST_CASE("process_files_with_thread_pool: single file, single match, single thr
         out << "hello world\n";
     }
 
-    FilePaths files{ file };
+    FilePaths files{file};
     const std::string pattern = "hello";
     const size_t thread_count = 1;
 
@@ -33,8 +33,8 @@ TEST_CASE("process_files_with_thread_pool: single file, single match, single thr
     REQUIRE(entry.first == file.string());
 
     REQUIRE(entry.second.size() == 1);
-    REQUIRE(entry.second[0].first == 1);               // line number
-    REQUIRE(entry.second[0].second == "hello world");  // matched line
+    REQUIRE(entry.second[0].first == 1);              // line number
+    REQUIRE(entry.second[0].second == "hello world"); // matched line
 
     REQUIRE(run.matched_files == 1);
     REQUIRE(run.matched_patterns == 1);
@@ -48,7 +48,7 @@ TEST_CASE("process_files_with_thread_pool: single file, single match, single thr
     const auto& log_entries = thread_log_pair.second;
 
     REQUIRE(log_entries.size() == 1);
-    REQUIRE(log_entries[0].file_path == file.string());  // full path string
+    REQUIRE(log_entries[0].file_path == file.string()); // full path string
     REQUIRE(log_entries[0].match_count == 1);
 
     // ====================
@@ -66,12 +66,15 @@ TEST_CASE("process_files_with_thread_pool: multiple files, single thread")
     auto f3 = dir.path / "c.txt";
 
     {
-        std::ofstream o1(f1); o1 << "hello\n";
-        std::ofstream o2(f2); o2 << "no match\n";
-        std::ofstream o3(f3); o3 << "hello again\nhello twice\n";
+        std::ofstream o1(f1);
+        o1 << "hello\n";
+        std::ofstream o2(f2);
+        o2 << "no match\n";
+        std::ofstream o3(f3);
+        o3 << "hello again\nhello twice\n";
     }
 
-    FilePaths files { f1, f2, f3 };
+    FilePaths files{f1, f2, f3};
     const std::string pattern = "hello";
 
     SearchRunResult run;
@@ -83,14 +86,13 @@ TEST_CASE("process_files_with_thread_pool: multiple files, single thread")
     // ======================
     REQUIRE(run.results.size() == 2);
 
-    std::set<std::string> expected_results = {
-        f1.string(),
-        f3.string()
-    };
+    std::set<std::string> expected_results = {f1.string(), f3.string()};
 
     std::set<std::string> actual_results;
     for (auto& r : run.results)
-        {actual_results.insert(r.first);}
+    {
+        actual_results.insert(r.first);
+    }
 
     REQUIRE(actual_results == expected_results);
 
@@ -107,15 +109,13 @@ TEST_CASE("process_files_with_thread_pool: multiple files, single thread")
 
     const auto& logs = run.thread_logs.begin()->second;
 
-    std::set<std::string> expected_logs = {
-        f1.string(),
-        f2.string(),
-        f3.string()
-    };
+    std::set<std::string> expected_logs = {f1.string(), f2.string(), f3.string()};
 
     std::set<std::string> actual_logs;
     for (auto& entry : logs)
-        {actual_logs.insert(entry.file_path);}
+    {
+        actual_logs.insert(entry.file_path);
+    }
 
     REQUIRE(actual_logs == expected_logs);
 
@@ -133,13 +133,17 @@ TEST_CASE("process_files_with_thread_pool: multiple files, multiple threads")
     auto f4 = dir.path / "d.txt";
 
     {
-        std::ofstream o1(f1); o1 << "wow\nwow\n";
-        std::ofstream o2(f2); o2 << "nope\n";
-        std::ofstream o3(f3); o3 << "wow here\n";
-        std::ofstream o4(f4); o4 << "no match\n";
+        std::ofstream o1(f1);
+        o1 << "wow\nwow\n";
+        std::ofstream o2(f2);
+        o2 << "nope\n";
+        std::ofstream o3(f3);
+        o3 << "wow here\n";
+        std::ofstream o4(f4);
+        o4 << "no match\n";
     }
 
-    FilePaths files { f1, f2, f3, f4 };
+    FilePaths files{f1, f2, f3, f4};
     const std::string pattern = "wow";
 
     SearchRunResult run;
@@ -182,20 +186,20 @@ TEST_CASE("process_files_with_thread_pool: unreadable file produces error and is
     TempDir dir("tp_unreadable");
 
     auto f_good = dir.path / "good.txt";
-    auto f_bad  = dir.path / "bad.txt";
+    auto f_bad = dir.path / "bad.txt";
 
     {
-        std::ofstream o1(f_good); o1 << "hello\n";
-        std::ofstream o2(f_bad);  o2 << "secret\n";
+        std::ofstream o1(f_good);
+        o1 << "hello\n";
+        std::ofstream o2(f_bad);
+        o2 << "secret\n";
     }
 
 #ifdef __linux__
-    fs::permissions(f_bad,
-                    fs::perms::none,
-                    fs::perm_options::replace);
+    fs::permissions(f_bad, fs::perms::none, fs::perm_options::replace);
 #endif
 
-    FilePaths files { f_good, f_bad };
+    FilePaths files{f_good, f_bad};
 
     SearchRunResult run;
 
@@ -216,9 +220,7 @@ TEST_CASE("process_files_with_thread_pool: unreadable file produces error and is
 
 #ifdef __linux__
     // Restore permissions for cleanup
-    fs::permissions(f_bad,
-                    fs::perms::owner_all,
-                    fs::perm_options::replace);
+    fs::permissions(f_bad, fs::perms::owner_all, fs::perm_options::replace);
 #endif
 }
 

@@ -1,10 +1,10 @@
 #pragma once
-#include <string>
-#include <fstream>
 #include <filesystem>
+#include <fstream>
+#include <string>
 
 // RAII wrapper for temporary directories used in tests
-struct TempDir 
+struct TempDir
 {
     std::filesystem::path path;
 
@@ -16,9 +16,12 @@ struct TempDir
 
     ~TempDir()
     {
-        try {
+        try
+        {
             std::filesystem::remove_all(path);
-        } catch (...) {
+        }
+        catch (...)
+        {
             // ignore
         }
     }
@@ -39,28 +42,31 @@ struct TempDir
 
         return TempDir(new_path);
     }
-
 };
 
-
-// RAII wrapper for temporary files used in tests
-struct TempFile 
+struct TempFile
 {
     std::string path;
 
-    TempFile(const std::string& filename, const std::string& content = "")
+    explicit TempFile(const std::string& filename) : path(filename)
     {
-        path = (std::filesystem::temp_directory_path() / filename).string();
-        std::ofstream out(path);
-        out << content;
+        // if old file exists — delete it
+        std::error_code ec;
+        std::filesystem::remove(path, ec);
     }
 
     ~TempFile()
     {
-        try {
-            std::filesystem::remove(path);
-        } catch(...) {
-            // ignore errors
-        }
+        std::error_code ec;
+        std::filesystem::remove(path, ec);
     }
+
+    void write(const std::string& content) const
+    {
+        std::ofstream out(path);
+        out << content;
+    }
+
+    const char* c_str() const { return path.c_str(); }
+    operator std::string() const { return path; }
 };

@@ -10,6 +10,16 @@
 #include <chrono>
 #include <cstddef>
 
+struct CmdParams
+{
+    std::string pattern;
+    std::string root_dir;
+    std::string result_file;
+    std::string log_file;
+    size_t threads_count = 1;
+    bool help_requested = false;
+};
+
 struct ProgramSummary 
 {
     size_t searched_files;
@@ -71,12 +81,15 @@ struct SearchRunResult
 
 namespace scan_err 
 {
+    static constexpr int cli_invalid_argument           = -100;  // invalid command line argument
+    
     static constexpr int directory_permission_failure   = -1;    // cannot enter directory
     static constexpr int iteration_failure              = -3;    // directory_iterator failure
     static constexpr int file_size_failure              = -5;    // cannot get file size
     static constexpr int file_status_failure            = -4;    // stat() on file failed during scan
     static constexpr int file_read_permission_failure   = -6;    // permission denied during process_file
     static constexpr int file_open_failure              = -7;    // cannot open file during process_file
+    static constexpr int file_too_big                   = -8;    // file exceeds maximum allowed size
 }
 
 #endif // TYPES_HPP

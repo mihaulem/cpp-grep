@@ -1,35 +1,126 @@
+# cpp-grep — Multi-threaded Recursive Search Tool (C++20)
 
-# General info
+**cpp-grep** is a fast, multi-threaded, recursive file search utility inspired by `grep -r`, written in modern **C++20**.  
+It supports directory traversal, file filtering, multi-threaded processing, structured logging, and deterministic output formatting.
 
-This project is an attempt to write simplfied version of Linux 'grep -r' command in C++.
+This project demonstrates practical use of:
+- `std::filesystem` (recursive directory traversal)
+- `std::thread`, `std::atomic`, and per-thread work distribution
+- Exception-safe resource management and RAII
+- CLI parsing with **cxxopts**
+- Full unit test coverage with **Catch2**
 
-Grep, short for “global regular expression print”, is a command used for searching and matching text patterns in files contained in the regular expressions and comes pre-installed in every Linux distribution. Using '-r' flag results searching in current directory and all other subdirectories (recursively). 
+---
 
-## Technologies
-* Ubuntu 22.04.3 LTS on Windows 10 x86_64 
-* C++20
-* g++ 11.4.0
-* cxxopts.hpp
-* Bash
+## Features
 
-## Getting started
+- Recursive directory scanning with permission/error handling
+- Multi-threaded file processing and automatic work balancing
+- Literal substring search (Unicode-friendly)
+- Configurable output: result file + log file
+- Error reporting: permission issues, unreadable files, I/O failures
+- Deterministic sorting of search results
+- Forbidden-extension filtering
+- Automatic skipping of oversized files
 
-You don't need to install any libraries :)
+---
 
-Just go to ./grep-r and run 'make'
-
-Run 'make clean' if you want to remove compiled files, and than 'make' to compile again 
-
-Now you can run ./main
-
-
-### Mandatory positional parametr
-string to search
-
-### Additional parameters
+## Command-line usage
 
 ```
+cpp-grep [OPTIONS]
+```
 
-Generic_options_desc options:
-  -v [ --version ]                      prints program version
-  -h [ --help ]                         produce help message
+**Required:**
+- `<string>` — substring to search for
+- `-d <path>` — root directory to begin scanning
+
+**Optional:**
+- `-t, --threads <n>` — number of worker threads (default: 4)
+- `-r, --result-file <file>` — output results file
+- `-l, --log-file <file>` — detailed log file
+- `-h, --help` — show help
+
+### Examples
+
+```
+cpp-grep hello --dir ./project
+cpp-grep TODO -d src -t 8
+cpp-grep --pattern main -d . -r out.txt -l scan.log
+```
+
+---
+
+## Output format
+
+### Result file
+Sorted by number of matches (descending):
+
+```
+In file: src/main.cpp
+  Line 42: TODO: refactor worker logic
+  Line 81: TODO: rewrite help handler
+--------------------------------
+```
+
+### Log file
+
+```
+[SCAN ERRORS]
+  (-4) Failed to stat: build/temp.o : Permission denied
+
+[FILE READ ERRORS]
+  (-7) Cannot open file: /etc/shadow
+
+[THREAD LOGS]
+[Thread 1230981231]
+  3 matches in: src/main.cpp
+  1 matches in: include/search_files.hpp
+```
+
+---
+
+## Build & Test
+
+### With Make:
+
+```
+make
+make tests
+./tests
+```
+
+### Requirements
+- C++20-compatible compiler (GCC 11+, Clang 13+, MSVC 2022+)
+- pthreads (Linux/macOS)
+
+---
+
+## Project Structure
+
+```
+src/
+ include/
+ tests/
+ Makefile
+ README.md
+```
+
+---
+
+## Testing
+
+The project includes **full unit test coverage** using Catch2:
+
+- CLI parsing  
+- Directory scanning  
+- File processing  
+- Multi-threaded execution  
+- Log/result formatting  
+- Error reporting (permissions, unreadable files, symlinks, FIFOs, oversized files)
+
+---
+
+## License
+MIT
+

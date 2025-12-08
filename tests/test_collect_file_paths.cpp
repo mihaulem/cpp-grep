@@ -1,5 +1,5 @@
-#include "catch.hpp"
 #include "../include/search_files.hpp"
+#include "catch.hpp"
 #include "temp_utils.hpp"
 
 TEST_CASE("collect_file_paths: basic directory is scanned correctly")
@@ -22,9 +22,7 @@ TEST_CASE("collect_file_paths: iteration failure produces error entry")
     auto sub = root.create_subdir("locked");
     sub.create_file("x.txt", "secret");
 
-    fs::permissions(sub.path,
-                    fs::perms::owner_exec,
-                    fs::perm_options::replace);
+    fs::permissions(sub.path, fs::perms::owner_exec, fs::perm_options::replace);
 
     auto result = collect_file_paths(root.path);
 
@@ -32,8 +30,7 @@ TEST_CASE("collect_file_paths: iteration failure produces error entry")
 
     bool has_iteration = false;
     for (auto& e : result.scan_errors)
-        if (e.code == scan_err::iteration_failure)
-            has_iteration = true;
+        if (e.code == scan_err::iteration_failure) has_iteration = true;
 
     REQUIRE(has_iteration == true);
 #endif

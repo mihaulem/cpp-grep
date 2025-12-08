@@ -5,10 +5,10 @@
 
 TEST_CASE("process_file: empty pattern matches every line")
 {
-    TempFile temp("t_empty_pattern.txt",
-        "first\n"
-        "second\n"
-        "third\n");
+    TempFile temp("t_empty_pattern.txt");
+    temp.write("first\n"
+               "second\n"
+               "third\n");
 
     ProcessFileResult res = process_file(temp.path, "");
 
@@ -19,7 +19,8 @@ TEST_CASE("process_file: empty pattern matches every line")
 
 TEST_CASE("process_file: one match first line")
 {
-    TempFile temp("t1.txt", "hello\nworld\n");
+    TempFile temp("t1.txt");
+    temp.write("hello\nworld\n");
 
     ProcessFileResult res = process_file(temp.path, "hello");
 
@@ -32,9 +33,9 @@ TEST_CASE("process_file: one match first line")
 
 TEST_CASE("process_file: pattern present only as partial token")
 {
-    TempFile temp("t_partial.txt",
-        "helloworld\n"
-        "hello world\n");
+    TempFile temp("t_partial.txt");
+    temp.write("helloworld\n"
+               "hello world\n");
 
     ProcessFileResult res = process_file(temp.path, "hello ");
 
@@ -48,8 +49,8 @@ TEST_CASE("process_file: pattern present only as partial token")
 
 TEST_CASE("process_file: multiple matches in one line")
 {
-    TempFile temp("t2.txt",
-        "hello world; hello world; hello world;\n");
+    TempFile temp("t2.txt");
+    temp.write("hello world; hello world; hello world;\n");
 
     ProcessFileResult res = process_file(temp.path, "hello");
 
@@ -57,16 +58,15 @@ TEST_CASE("process_file: multiple matches in one line")
     REQUIRE(res.matches.has_value());
     REQUIRE(res.matches->size() == 1);
     REQUIRE((*res.matches)[0].first == 1);
-    REQUIRE((*res.matches)[0].second ==
-        "hello world; hello world; hello world;");
+    REQUIRE((*res.matches)[0].second == "hello world; hello world; hello world;");
 }
 
 TEST_CASE("process_file: multiple matches different lines")
 {
-    TempFile temp("t3.txt",
-        "first hello world\n"
-        "no world\n"
-        "second hello world\n");
+    TempFile temp("t3.txt");
+    temp.write("first hello world\n"
+               "no world\n"
+               "second hello world\n");
 
     ProcessFileResult res = process_file(temp.path, "hello");
 
@@ -83,10 +83,10 @@ TEST_CASE("process_file: multiple matches different lines")
 
 TEST_CASE("process_file: pattern contains special characters")
 {
-    TempFile temp("t_special.txt",
-        "a.c\n"
-        "a*c\n"
-        "a[c]\n");
+    TempFile temp("t_special.txt");
+    temp.write("a.c\n"
+               "a*c\n"
+               "a[c]\n");
 
     ProcessFileResult res = process_file(temp.path, "a*c");
 
@@ -96,10 +96,10 @@ TEST_CASE("process_file: pattern contains special characters")
     REQUIRE((*res.matches)[0].second == "a*c");
 }
 
-
 TEST_CASE("process_file: no matches")
 {
-    TempFile temp("t4.txt", "aaa\nbbb\nccc\n");
+    TempFile temp("t4.txt");
+    temp.write("aaa\nbbb\nccc\n");
 
     ProcessFileResult res = process_file(temp.path, "hello");
 
@@ -110,7 +110,8 @@ TEST_CASE("process_file: no matches")
 
 TEST_CASE("process_file: empty file")
 {
-    TempFile temp("t5.txt", "");
+    TempFile temp("t5.txt");
+    temp.write("");
 
     ProcessFileResult res = process_file(temp.path, "hello");
 
@@ -138,9 +139,7 @@ TEST_CASE("process_file: returns error for unreadable file")
     }
 
 #ifdef __linux__
-    fs::permissions(file_path,
-                    fs::perms::none,
-                    fs::perm_options::replace);
+    fs::permissions(file_path, fs::perms::none, fs::perm_options::replace);
 #endif
 
     ProcessFileResult res = process_file(file_path, "secret");
@@ -150,13 +149,10 @@ TEST_CASE("process_file: returns error for unreadable file")
     REQUIRE(res.error.has_value());
 #else
     // On Windows perms don't behave reliably
-    if (res.matches.has_value())
-        REQUIRE(res.matches->empty());
+    if (res.matches.has_value()) REQUIRE(res.matches->empty());
 #endif
 
 #ifdef __linux__
-    fs::permissions(file_path,
-                    fs::perms::owner_all,
-                    fs::perm_options::replace);
+    fs::permissions(file_path, fs::perms::owner_all, fs::perm_options::replace);
 #endif
 }

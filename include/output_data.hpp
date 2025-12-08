@@ -18,10 +18,10 @@ void write_file(const std::string& filename, WriterFunc writer)
     writer(out);
 }
 
-void write_data_to_result_file(std::ofstream&, const SearchResults&);
+void write_data_to_result_file(std::ofstream& /*out*/, const SearchResults& /*results*/);
 
-void write_data_to_log_file(std::ofstream&, const ErrorLogEntryList&, const SearchRunResult&);
+void write_data_to_log_file(std::ofstream& /*out*/, const ErrorLogEntryList& /*scan_errors*/, const SearchRunResult& /*run_results*/);
 
-long long get_elapsed_time(const TimePoint, const TimePoint);
+auto get_elapsed_time(const TimePoint& /*timer_start*/, const TimePoint& /*timer_end*/) -> long long;
 
-void print_output_to_cmd(const ProgramSummary&);
+void print_output_to_cmd(const ProgramSummary& /*summary*/);
