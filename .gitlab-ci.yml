@@ -1,0 +1,113 @@
+stages:
+  - build
+  - test
+  - tidy
+  - tsan
+  - coverage
+
+variables:
+  BUILD_DIR: build
+  CMAKE_BUILD_TYPE: Debug
+  CTEST_OUTPUT_ON_FAILURE: "1"
+
+# -----------------------
+# Build stage
+# -----------------------
+build:
+  stage: build
+  image: gcc:11
+  before_script:
+    - apt-get update -y
+    - apt-get install -y cmake clang-tidy
+    - rm -rf $BUILD_DIR
+    - mkdir $BUILD_DIR
+  script:
+    - cmake -S . -B $BUILD_DIR -DCMAKE_CXX_EXTENSIONS=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+    - cmake --build $BUILD_DIR -j$(nproc)
+    - cp $BUILD_DIR/compile_commands.json .
+  artifacts:
+    paths:
+      - build/
+      - compile_commands.json
+    expire_in: 1 week
+
+# -----------------------
+# Test stage
+# -----------------------
+test:
+  stage: test
+  image: gcc:11
+  dependencies:
+    - build
+  before_script:
+    - apt-get update -y
+    - apt-get install -y cmake
+  script:
+    - cmake --build build -j$(nproc)
+    - cd build
+    - ctest --output-on-failure
+  artifacts:
+    when: on_failure
+    paths:
+      - build/Testing/Temporary/LastTest.log
+
+# -----------------------
+# Clang-tidy stage (lint)
+# -----------------------
+clang-tidy:
+  stage: tidy
+  image: gcc:11
+  before_script:
+    - apt-get update -y
+    - apt-get install -y cmake clang-tidy
+  script:
+    - cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+    - clang-tidy $(find src include -name '*.cpp') -- -std=c++20
+  allow_failure: true   # not blocking pipeline
+
+# -----------------------
+# TSan stage
+# -----------------------
+tsan:
+  stage: tsan
+  image: gcc:11
+  before_script:
+    - apt-get update -y
+    - apt-get install -y cmake
+    - rm -rf build
+  script:
+    - cmake -S . -B build -DENABLE_TSAN=ON -DCMAKE_BUILD_TYPE=Debug
+    - cmake --build build -j$(nproc)
+    - cd build
+    - TSAN_OPTIONS="log_path=tsan" ctest --output-on-failure || true
+  artifacts:
+    when: always
+    paths:
+      - build/tsan.*
+      - build/Testing/Temporary/LastTest.log
+    expire_in: 1 week
+  allow_failure: true
+
+# -----------------------
+# Coverage stage (optional)
+# -----------------------
+coverage:
+  stage: coverage
+  image: gcc:11
+  before_script:
+    - apt-get update -y
+    - apt-get install -y cmake lcov
+    - rm -rf build
+  script:
+    - cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="--coverage"
+    - cmake --build build -j$(nproc)
+    - cd build
+    - ctest
+    - lcov --capture --directory . --output-file coverage.info
+    - lcov --remove coverage.info '/usr/*' 'tests/*' --output-file coverage.info
+    - lcov --list coverage.info
+  artifacts:
+    paths:
+      - build/coverage.info
+    expire_in: 1 week
+  coverage: '/lines\.*: (\d+\.\d+\%)/'

@@ -33,3 +33,17 @@
 .Trashes
 ehthumbs.db
 Thumbs.db
+
+# But DO NOT ignore CMakeLists.txt
+!CMakeLists.txt
+
+# Ignore build directories
+build/
+bin/
+obj/
+other/
+
+# VS Code settings (optional)
+.vscode/
+compile_commands.json
+

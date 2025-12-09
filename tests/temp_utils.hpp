@@ -3,6 +3,8 @@
 #include <fstream>
 #include <string>
 
+namespace fs = std::filesystem;
+
 // RAII wrapper for temporary directories used in tests
 struct TempDir
 {
