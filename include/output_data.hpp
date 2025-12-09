@@ -1,13 +1,12 @@
 #include "types.hpp"
-#include <chrono>
-#include <iostream>
-#include <fstream>
 #include <algorithm>
+#include <chrono>
+#include <fstream>
+#include <iostream>
 
 namespace fs = std::filesystem;
 
-template<typename WriterFunc>
-void write_file(const std::string& filename, WriterFunc writer)
+template <typename WriterFunc> void write_file(const std::string& filename, WriterFunc writer)
 {
     std::ofstream out(filename);
     if (!out.is_open())
@@ -20,7 +19,8 @@ void write_file(const std::string& filename, WriterFunc writer)
 
 void write_data_to_result_file(std::ofstream& /*out*/, const SearchResults& /*results*/);
 
-void write_data_to_log_file(std::ofstream& /*out*/, const ErrorLogEntryList& /*scan_errors*/, const SearchRunResult& /*run_results*/);
+void write_data_to_log_file(std::ofstream& /*out*/, const ErrorLogEntryList& /*scan_errors*/,
+                            const SearchRunResult& /*run_results*/);
 
 auto get_elapsed_time(const TimePoint& /*timer_start*/, const TimePoint& /*timer_end*/) -> long long;
 

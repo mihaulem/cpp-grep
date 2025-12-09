@@ -33,13 +33,13 @@ TEST_CASE("collect_file_paths: iteration failure produces error entry")
     else
     {
         REQUIRE(result.scan_errors.size() >= 1);
+        bool has_iteration = false;
+        for (auto& e : result.scan_errors)
+        {
+            if (e.code == scan_err::iteration_failure) has_iteration = true;
+        }
+
+        REQUIRE(has_iteration == true);
     }
-
-
-    bool has_iteration = false;
-    for (auto& e : result.scan_errors)
-        if (e.code == scan_err::iteration_failure) has_iteration = true;
-
-    REQUIRE(has_iteration == true);
 #endif
 }

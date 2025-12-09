@@ -1,17 +1,17 @@
 Checks: >
-  clang-analyzer-*,
+  -*,
   bugprone-*,
-  concurrency-*,
+  cppcoreguidelines-*,
   performance-*,
   readability-*,
-  modernize-*,
   portability-*,
-  cppcoreguidelines-*
+  clang-diagnostic-*
+  -bugprone-easily-swappable-parameters
+  -cppcoreguidelines-avoid-c-arrays,
+  -readability-implicit-bool-conversion,
+  -readability-identifier-naming,
+  -readability-isolate-declaration
 
-WarningsAsErrors: ''
-HeaderFilterRegex: '^(src|include|tests)/'
-FormatStyle: none
+WarningsAsErrors: false
 
-Exclude:
-  - 'include/cxxopts.hpp'
-  - 'tests/catch.hpp'
+HeaderFilterRegex: '^src/'

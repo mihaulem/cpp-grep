@@ -28,8 +28,14 @@ struct TempDir
         }
     }
 
-    // Utility: create a file inside the directory
-    std::string create_file(const std::string& name, const std::string& content)
+    TempDir(const TempDir&) = delete;
+    TempDir& operator=(const TempDir&) = delete;
+    TempDir(TempDir&&) = default;
+    TempDir& operator=(TempDir&&) = default;
+
+
+    // NOLINT(bugprone-easily-swappable-parameters)
+    std::string create_file(const std::string& name, const std::string& content) const
     {
         auto file_path = (path / name).string();
         std::ofstream out(file_path);
@@ -53,15 +59,20 @@ struct TempFile
     explicit TempFile(const std::string& filename) : path(filename)
     {
         // if old file exists — delete it
-        std::error_code ec;
-        std::filesystem::remove(path, ec);
+        std::error_code err_code;
+        std::filesystem::remove(path, err_code);
     }
 
     ~TempFile()
     {
-        std::error_code ec;
-        std::filesystem::remove(path, ec);
+        std::error_code err_code;
+        std::filesystem::remove(path, err_code);
     }
+
+    TempFile(const TempFile&) = delete;
+    TempFile& operator=(const TempFile&) = delete;
+    TempFile(TempFile&&) = default;
+    TempFile& operator=(TempFile&&) = default;
 
     void write(const std::string& content) const
     {

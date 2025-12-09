@@ -16,7 +16,11 @@ add_library(cppgrep_lib
     src/search_files.cpp
 )
 
-target_include_directories(cppgrep_lib PUBLIC include)
+target_include_directories(cppgrep_lib
+    PUBLIC
+        include              # твій API
+        third_party          # cxxopts знаходиться тут
+)
 
 find_package(Threads REQUIRED)
 target_link_libraries(cppgrep_lib PUBLIC Threads::Threads)
@@ -57,17 +61,26 @@ option(ENABLE_TSAN "Enable ThreadSanitizer" OFF)
 
 if(ENABLE_TSAN)
     message(STATUS "Building with ThreadSanitizer")
-    set(SAN_FLAGS "-fsanitize=thread -fno-omit-frame-pointer -g")
 
-    target_compile_options(cppgrep_lib PUBLIC ${SAN_FLAGS})
-    target_link_options(cppgrep_lib PUBLIC ${SAN_FLAGS})
+    set(SAN_FLAGS
+        -fsanitize=thread
+        -fno-omit-frame-pointer
+        -g
+    )
 
-    target_compile_options(cpp-grep PUBLIC ${SAN_FLAGS})
-    target_link_options(cpp-grep PUBLIC ${SAN_FLAGS})
+    # Library
+    target_compile_options(cppgrep_lib PRIVATE ${SAN_FLAGS})
+    target_link_options(cppgrep_lib PRIVATE -fsanitize=thread)
 
-    target_compile_options(tests PUBLIC ${SAN_FLAGS})
-    target_link_options(tests PUBLIC ${SAN_FLAGS})
+    # Executable
+    target_compile_options(cpp-grep PRIVATE ${SAN_FLAGS})
+    target_link_options(cpp-grep PRIVATE -fsanitize=thread)
+
+    # Tests
+    target_compile_options(tests PRIVATE ${SAN_FLAGS})
+    target_link_options(tests PRIVATE -fsanitize=thread)
 endif()
+
 
 # -----------------------
 # Register tests

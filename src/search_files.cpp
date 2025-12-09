@@ -10,34 +10,34 @@ static bool has_forbidden_extension(const fs::path& file)
 FsScanResult collect_file_paths(const fs::path& root_dir)
 {
     FsScanResult scan_result;
-    std::error_code ec;
-    scan_dir(root_dir, scan_result, ec);
+    std::error_code error_code;
+    scan_dir(root_dir, scan_result, error_code);
 
-    if (ec)
+    if (error_code)
     {
         scan_result.scan_errors.emplace_back(scan_err::file_status_failure,
                                              "Failed to scan root directory: " + root_dir.string() + " : " +
-                                                 ec.message());
+                                                 error_code.message());
     }
 
     return scan_result;
 }
 
-static bool is_directory_accessible(const fs::path& dir, ErrorLogEntryList& denied, std::error_code& ec)
+static bool is_directory_accessible(const fs::path& dir, ErrorLogEntryList& denied, std::error_code& error_code)
 {
-    ec.clear();
-    fs::file_status st = fs::status(dir, ec);
+    error_code.clear();
+    fs::file_status file_status = fs::status(dir, error_code);
 
-    if (ec)
+    if (error_code)
     {
         denied.emplace_back(scan_err::directory_permission_failure,
-                            "Failed to stat: " + dir.string() + " : " + ec.message());
+                            "Failed to stat: " + dir.string() + " : " + error_code.message());
         return false;
     }
 
-    if (!fs::is_directory(st)) { return false; }
+    if (!fs::is_directory(file_status)) { return false; }
 
-    auto perms = st.permissions();
+    auto perms = file_status.permissions();
     bool can_enter = (perms & fs::perms::owner_exec) != fs::perms::none ||
                      (perms & fs::perms::group_exec) != fs::perms::none ||
                      (perms & fs::perms::others_exec) != fs::perms::none;
@@ -51,99 +51,99 @@ static bool is_directory_accessible(const fs::path& dir, ErrorLogEntryList& deni
     return true;
 }
 
-static void handle_file_entry(const fs::path& p, FsScanResult& out)
+static void handle_file_entry(const fs::path& path, FsScanResult& out)
 {
-    std::error_code ec;
-    fs::file_status st = fs::status(p, ec);
+    std::error_code error_code;
+    fs::file_status file_stat = fs::status(path, error_code);
 
-    if (ec)
+    if (error_code)
     {
         out.scan_errors.emplace_back(scan_err::file_status_failure,
-                                     "Failed to stat entry: " + p.string() + " : " + ec.message());
+                                     "Failed to stat entry: " + path.string() + " : " + error_code.message());
         return;
     }
 
-    if (!fs::is_regular_file(st)) { return; }
+    if (!fs::is_regular_file(file_stat)) { return; }
 
-    if (has_forbidden_extension(p)) { return; }
+    if (has_forbidden_extension(path)) { return; }
 
     std::error_code size_ec;
-    auto size = fs::file_size(p, size_ec);
+    auto size = fs::file_size(path, size_ec);
 
     if (size_ec)
     {
         out.scan_errors.emplace_back(scan_err::file_size_failure,
-                                     "Failed to get size: " + p.string() + " : " + size_ec.message());
+                                     "Failed to get size: " + path.string() + " : " + size_ec.message());
         return;
     }
 
     if (size > MAX_FILE_SIZE)
     {
-        out.scan_errors.emplace_back(scan_err::file_too_big, "File too large: " + p.string());
+        out.scan_errors.emplace_back(scan_err::file_too_big, "File too large: " + path.string());
         return;
     }
 
-    out.files.push_back(p);
+    out.files.push_back(path);
 }
 
-static void handle_directory_child(const fs::path& child, FsScanResult& out, std::error_code& ec)
+static void handle_directory_child(const fs::path& child, FsScanResult& out, std::error_code& error_code)
 {
-    if (!is_directory_accessible(child, out.scan_errors, ec)) { return; }
+    if (!is_directory_accessible(child, out.scan_errors, error_code)) { return; }
 
-    scan_dir(child, out, ec);
+    scan_dir(child, out, error_code);
 
-    if (ec)
+    if (error_code)
     {
         out.scan_errors.emplace_back(scan_err::iteration_failure,
-                                     "Error iterating directory: " + child.string() + " : " + ec.message());
-        ec.clear();
+                                     "Error iterating directory: " + child.string() + " : " + error_code.message());
+        error_code.clear();
     }
 }
 
-void scan_dir(const fs::path& dir, FsScanResult& out, std::error_code& ec)
+void scan_dir(const fs::path& dir, FsScanResult& out, std::error_code& error_code)
 {
-    if (!is_directory_accessible(dir, out.scan_errors, ec)) { return; }
+    if (!is_directory_accessible(dir, out.scan_errors, error_code)) { return; }
 
-    for (auto it = fs::directory_iterator(dir, ec); !ec && it != fs::directory_iterator(); it.increment(ec))
+    for (auto it = fs::directory_iterator(dir, error_code); !error_code && it != fs::directory_iterator(); it.increment(error_code))
     {
-        const fs::path p = it->path();
+        const fs::path path = it->path();
 
-        std::error_code status_ec;
-        fs::file_status st = fs::status(p, status_ec);
+        std::error_code status_error_code;
+        fs::file_status file_status = fs::status(path, status_error_code);
 
-        if (status_ec)
+        if (status_error_code)
         {
             out.scan_errors.emplace_back(scan_err::file_status_failure,
-                                         "Failed to stat entry: " + p.string() + " : " + status_ec.message());
+                                         "Failed to stat entry: " + path.string() + " : " + status_error_code.message());
             continue;
         }
 
-        if (fs::is_directory(st)) { handle_directory_child(p, out, ec); }
-        else { handle_file_entry(p, out); }
+        if (fs::is_directory(file_status)) { handle_directory_child(path, out, error_code); }
+        else { handle_file_entry(path, out); }
     }
 
-    if (ec)
+    if (error_code)
     {
         out.scan_errors.emplace_back(scan_err::iteration_failure,
-                                     "Error reading directory: " + dir.string() + " : " + ec.message());
-        ec.clear();
+                                     "Error reading directory: " + dir.string() + " : " + error_code.message());
+        error_code.clear();
     }
 }
 
 ProcessFileResult process_file(const std::filesystem::path& file_path, const std::string& pattern)
 {
-    std::error_code ec;
+    std::error_code error_code;
 
     // 1. check accessibility
-    fs::file_status stat = fs::status(file_path, ec);
-    if (ec)
+    fs::file_status file_status = fs::status(file_path, error_code);
+    if (error_code)
     {
         return {std::nullopt, ErrorLogEntry{scan_err::file_status_failure,
-                                            "Failed to stat: " + file_path.string() + " : " + ec.message()}};
+                                            "Failed to stat: " + file_path.string() + " : " + error_code.message()}};
     }
 
     // 2. permission check
-    fs::perms perm = stat.permissions();
+    fs::perms perm = file_status.permissions();
     const bool can_read = (perm & fs::perms::owner_read) != fs::perms::none ||
                           (perm & fs::perms::group_read) != fs::perms::none ||
                           (perm & fs::perms::others_read) != fs::perms::none;
@@ -181,22 +181,23 @@ static void worker_atomic(std::atomic_size_t& index, const FilePaths& files, con
                           std::atomic_size_t& matched_files, std::atomic_size_t& patterns_count,
                           const size_t total_threads)
 {
+    constexpr size_t EXPECTED_MATCH_PERCENTAGE = 10;
     const std::string thread_id_hash = std::to_string(std::hash<std::thread::id>{}(std::this_thread::get_id()));
     const size_t total_files_count = files.size();
-    size_t approx_files_per_thread = total_files_count / total_threads + 1;
+    const size_t approx_files_per_thread = total_files_count / total_threads + 1;
 
     ThreadLogEntryList local_logs;
     local_logs.reserve(approx_files_per_thread);
     SearchResults local_results;
-    local_results.reserve(approx_files_per_thread / 10); // assuming 10% of files may match
+    local_results.reserve(approx_files_per_thread / EXPECTED_MATCH_PERCENTAGE); // assuming 10% of files may match
     ErrorLogEntryList local_errors;
 
     while (true)
     {
-        size_t i = index.fetch_add(1, std::memory_order_relaxed);
-        if (i >= total_files_count) { break; }
+        size_t file_index = index.fetch_add(1, std::memory_order_relaxed);
+        if (file_index >= total_files_count) { break; }
 
-        ProcessFileResult result = process_file(files[i], pattern);
+        ProcessFileResult result = process_file(files[file_index], pattern);
         if (result.error)
         {
             // add error, do not add results, do not increment counters
@@ -205,7 +206,7 @@ static void worker_atomic(std::atomic_size_t& index, const FilePaths& files, con
         }
 
         FileMatches& matches = result.matches.value();
-        const std::string file_name = files[i].string();
+        const std::string file_name = files[file_index].string();
         const size_t match_count = matches.size();
 
         if (match_count > 0)
@@ -218,7 +219,7 @@ static void worker_atomic(std::atomic_size_t& index, const FilePaths& files, con
     }
 
     std::sort(local_logs.begin(), local_logs.end(),
-              [](const auto& a, const auto& b) { return a.match_count > b.match_count; });
+              [](const auto& log_a, const auto& log_b) { return log_a.match_count > log_b.match_count; });
 
     // writing local results to shared results
     {
@@ -252,9 +253,9 @@ void process_files_with_thread_pool(const FilePaths& files_paths, SearchRunResul
                              std::ref(matched_files_count), std::ref(matched_patterns_count), threads_count);
     }
 
-    for (auto& t : threads)
+    for (auto& thread : threads)
     {
-        t.join();
+        thread.join();
     }
     run_results.matched_files = matched_files_count.load();
     run_results.matched_patterns = matched_patterns_count.load();

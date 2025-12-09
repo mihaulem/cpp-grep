@@ -62,7 +62,8 @@ clang-tidy:
     - apt-get install -y cmake clang-tidy
   script:
     - cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-    - clang-tidy $(find src include -name '*.cpp') -- -std=c++20
+    - clang-tidy --quiet $(find src include -name '*.cpp') --system-headers=false --header-filter='^src/' -- -std=c++20 -Iinclude -Ithird_party
+
   allow_failure: true   # not blocking pipeline
 
 # -----------------------

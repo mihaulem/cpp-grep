@@ -2,13 +2,13 @@
 #define TYPES_HPP
 
 #pragma once
-#include <string>
-#include <vector>
-#include <utility>
-#include <filesystem>
-#include <optional>
 #include <chrono>
 #include <cstddef>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 struct CmdParams
 {
@@ -20,7 +20,7 @@ struct CmdParams
     bool help_requested = false;
 };
 
-struct ProgramSummary 
+struct ProgramSummary
 {
     size_t searched_files;
     size_t matched_files;
@@ -31,46 +31,46 @@ struct ProgramSummary
     std::string log_file;
 };
 
-struct ErrorLogEntry 
+struct ErrorLogEntry
 {
     int code;
     std::string message;
 };
 
-struct FileLogEntry 
+struct FileLogEntry
 {
     int match_count;
     std::string file_path;
 };
 
-using FilePaths             = std::vector<std::filesystem::path>;
+using FilePaths = std::vector<std::filesystem::path>;
 
-using ErrorLogEntryList     = std::vector<ErrorLogEntry>;
-using ThreadLogEntryList    = std::vector<FileLogEntry>;
-using AllThreadLogs         = std::vector<std::pair<std::string, ThreadLogEntryList>>;
+using ErrorLogEntryList = std::vector<ErrorLogEntry>;
+using ThreadLogEntryList = std::vector<FileLogEntry>;
+using AllThreadLogs = std::vector<std::pair<std::string, ThreadLogEntryList>>;
 
-using Match                 = std::pair<int, std::string>;
-using FileMatches           = std::vector<Match>;
-using FileSearchResult      = std::pair<std::string, FileMatches>;
-using SearchResults         = std::vector<FileSearchResult>;
+using Match = std::pair<int, std::string>;
+using FileMatches = std::vector<Match>;
+using FileSearchResult = std::pair<std::string, FileMatches>;
+using SearchResults = std::vector<FileSearchResult>;
 
 using Clock = std::chrono::system_clock;
 using TimePoint = Clock::time_point;
 using Milliseconds = std::chrono::milliseconds;
 
-struct FsScanResult 
+struct FsScanResult
 {
     FilePaths files;
     ErrorLogEntryList scan_errors;
 };
 
-struct ProcessFileResult 
+struct ProcessFileResult
 {
     std::optional<FileMatches> matches;
     std::optional<ErrorLogEntry> error;
 };
 
-struct SearchRunResult 
+struct SearchRunResult
 {
     SearchResults results;
     AllThreadLogs thread_logs;
@@ -79,17 +79,17 @@ struct SearchRunResult
     size_t matched_patterns{0};
 };
 
-namespace scan_err 
+namespace scan_err
 {
-    static constexpr int cli_invalid_argument           = -100;  // invalid command line argument
-    
-    static constexpr int directory_permission_failure   = -1;    // cannot enter directory
-    static constexpr int iteration_failure              = -3;    // directory_iterator failure
-    static constexpr int file_size_failure              = -5;    // cannot get file size
-    static constexpr int file_status_failure            = -4;    // stat() on file failed during scan
-    static constexpr int file_read_permission_failure   = -6;    // permission denied during process_file
-    static constexpr int file_open_failure              = -7;    // cannot open file during process_file
-    static constexpr int file_too_big                   = -8;    // file exceeds maximum allowed size
-}
+    static constexpr int cli_invalid_argument = -100; // invalid command line argument
+
+    static constexpr int directory_permission_failure = -1; // cannot enter directory
+    static constexpr int iteration_failure = -3;            // directory_iterator failure
+    static constexpr int file_size_failure = -5;            // cannot get file size
+    static constexpr int file_status_failure = -4;          // stat() on file failed during scan
+    static constexpr int file_read_permission_failure = -6; // permission denied during process_file
+    static constexpr int file_open_failure = -7;            // cannot open file during process_file
+    static constexpr int file_too_big = -8;                 // file exceeds maximum allowed size
+} // namespace scan_err
 
 #endif // TYPES_HPP
