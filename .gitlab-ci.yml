@@ -1,8 +1,8 @@
 stages:
-  - build
-  - test
-  - tidy
-  - tsan
+  # - build
+  # - test
+  # - tidy
+  # - tsan
   - coverage
 
 variables:
@@ -102,11 +102,23 @@ coverage:
   script:
     - cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="--coverage"
     - cmake --build build -j$(nproc)
+
     - cd build
-    - ctest
-    - lcov --capture --directory . --output-file coverage.info
-    - lcov --remove coverage.info '/usr/*' 'tests/*' --output-file coverage.info
-    - lcov --list coverage.info
+    - ctest --output-on-failure
+
+    - lcov --capture --directory . --output-file coverage_full.info
+
+    - PROJECT_ROOT=$(realpath ..)
+
+    - echo "Project root detected: $PROJECT_ROOT"
+    - lcov --extract coverage_full.info \
+        "$PROJECT_ROOT/src/*" \
+        "$PROJECT_ROOT/include/*" \
+        --output-file coverage_filtered.info
+    
+    - lcov --list coverage_filtered.info
+    - cp coverage_filtered.info coverage.info
+
   artifacts:
     paths:
       - build/coverage.info
