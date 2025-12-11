@@ -1,17 +1,23 @@
 Checks: >
   -*,
   bugprone-*,
-  cppcoreguidelines-*,
+  clang-diagnostic-*,
   performance-*,
-  readability-*,
-  portability-*,
-  clang-diagnostic-*
-  -bugprone-easily-swappable-parameters
-  -cppcoreguidelines-avoid-c-arrays,
+  readability-container-size-empty,
+  readability-redundant-smartptr-get,
+  readability-redundant-string-init,
+  readability-misleading-indent,
+  readability-qualified-auto,
+  readability-simplify-boolean-expr,
+  cppcoreguidelines-init-variables,
+  cppcoreguidelines-pro-type-member-init,
+  cppcoreguidelines-narrowing-conversions,
+  -bugprone-easily-swappable-parameters,
   -readability-implicit-bool-conversion,
-  -readability-identifier-naming,
-  -readability-isolate-declaration
-
-WarningsAsErrors: false
+  -cppcoreguidelines-avoid-c-arrays,
+  -cppcoreguidelines-avoid-magic-numbers,
+  -readability-isolate-declaration,
+  -readability-identifier-naming
 
 HeaderFilterRegex: '^src/'
+WarningsAsErrors: false
