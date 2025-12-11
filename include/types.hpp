@@ -33,14 +33,20 @@ struct ProgramSummary
 
 struct ErrorLogEntry
 {
-    int code;
+    int code{};
     std::string message;
+
+    ErrorLogEntry() = default;
+    ErrorLogEntry(int c, std::string msg): code(c), message(std::move(msg)) {}
 };
 
 struct FileLogEntry
 {
-    int match_count;
+    int match_count{};
     std::string file_path;
+
+    FileLogEntry() = default;
+    FileLogEntry(int c, std::string n): match_count(c), file_path(std::move(n)){}
 };
 
 using FilePaths = std::vector<std::filesystem::path>;
