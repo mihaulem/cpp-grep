@@ -56,32 +56,47 @@ target_include_directories(tests PRIVATE tests)
 target_link_libraries(tests PRIVATE cppgrep_lib)
 
 # --------------------------------------------------------
-# TSan
+# Sanitizers support 
 # --------------------------------------------------------
-option(ENABLE_TSAN "Enable ThreadSanitizer" OFF)
+option(ENABLE_SANITIZERS "Enable sanitizers" OFF)
+set(SANITIZER "" CACHE STRING "Which sanitizer: asan, ubsan, tsan")
 
-if(ENABLE_TSAN)
-    message(STATUS "Building with ThreadSanitizer")
+if(ENABLE_SANITIZERS)
+    message(STATUS "Sanitizers enabled: ${SANITIZER}")
 
-    set(SAN_FLAGS
-        -fsanitize=thread
-        -fno-omit-frame-pointer
-        -g
-    )
+    if(SANITIZER STREQUAL "asan")
+        set(SAN_FLAGS 
+            -fsanitize=address,undefined 
+            -fno-omit-frame-pointer 
+            -g 
+            -O1)
+    elseif(SANITIZER STREQUAL "ubsan")
+        # UBSAN alone (undefined behavior)
+        set(SAN_FLAGS 
+            -fsanitize=undefined 
+            -fno-sanitize-recover=undefined 
+            -fno-omit-frame-pointer 
+            -g 
+            -O1)
+    elseif(SANITIZER STREQUAL "tsan")
+        set(SAN_FLAGS 
+            -fsanitize=thread 
+            -fno-omit-frame-pointer 
+            -g 
+            -O1)
+    else()
+        message(FATAL_ERROR "Unknown SANITIZER value: ${SANITIZER}. Use 'asan', 'ubsan' or 'tsan'.")
+    endif()
 
-    # Library
-    target_compile_options(cppgrep_lib PRIVATE ${SAN_FLAGS})
-    target_link_options(cppgrep_lib PRIVATE -fsanitize=thread)
-
-    # Executable
-    target_compile_options(cpp-grep PRIVATE ${SAN_FLAGS})
-    target_link_options(cpp-grep PRIVATE -fsanitize=thread)
-
-    # Tests
-    target_compile_options(tests PRIVATE ${SAN_FLAGS})
-    target_link_options(tests PRIVATE -fsanitize=thread)
+    # Apply flags to all relevant targets
+    foreach(tgt IN ITEMS cppgrep_lib cpp-grep tests)
+        if(TARGET ${tgt})
+            target_compile_options(${tgt} PRIVATE ${SAN_FLAGS})
+            # Link options must be a plain string for some CMake versions
+            target_link_options(${tgt} PRIVATE ${SAN_FLAGS})
+        endif()
+    endforeach()
 endif()
-
 
 # -----------------------
 # Register tests
