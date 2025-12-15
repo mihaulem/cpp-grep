@@ -25,6 +25,7 @@ target_include_directories(cppgrep_lib
 
 find_package(Threads REQUIRED)
 target_link_libraries(cppgrep_lib PUBLIC Threads::Threads)
+target_compile_features(cppgrep_lib PUBLIC cxx_std_20)
 
 # ----------------------
 # Main executable
@@ -34,6 +35,7 @@ add_executable(cpp-grep
 )
 
 target_link_libraries(cpp-grep PRIVATE cppgrep_lib)
+target_compile_features(cpp-grep PRIVATE cxx_std_20)
 
 # ----------------------
 # Tests
@@ -54,6 +56,7 @@ target_include_directories(tests PRIVATE include)
 target_include_directories(tests PRIVATE tests)
 
 target_link_libraries(tests PRIVATE cppgrep_lib)
+target_compile_features(tests PRIVATE cxx_std_20)
 
 # --------------------------------------------------------
 # Sanitizers support 
@@ -96,6 +99,14 @@ if(ENABLE_SANITIZERS)
             target_link_options(${tgt} PRIVATE ${SAN_FLAGS})
         endif()
     endforeach()
+endif()
+
+if(CMAKE_EXPORT_COMPILE_COMMANDS)
+    execute_process(
+        COMMAND ${CMAKE_COMMAND} -E create_symlink
+                ${CMAKE_BINARY_DIR}/compile_commands.json
+                ${CMAKE_SOURCE_DIR}/compile_commands.json
+    )
 endif()
 
 # -----------------------

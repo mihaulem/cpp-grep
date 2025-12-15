@@ -1,18 +1,12 @@
 #include "types.hpp"
-#include <algorithm>
-#include <atomic>
-#include <fstream>
-#include <iostream>
-#include <mutex>
-#include <thread>
 
 namespace fs = std::filesystem;
 
-constexpr size_t MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 MB
+constexpr size_t MAX_FILE_SIZE = size_t{50} * 1024 * 1024;  // 50 MB
 
-template <typename Vec> auto compare_vectors(const Vec& a, const Vec& b) -> bool
+template <typename Vec> auto compare_vectors(const Vec& vec1, const Vec& vec2) -> bool
 {
-    return a.second.size() > b.second.size();
+    return vec1.second.size() > vec2.second.size();
 }
 
 auto collect_file_paths(const fs::path&) -> FsScanResult;

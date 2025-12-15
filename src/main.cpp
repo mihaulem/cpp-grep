@@ -31,13 +31,13 @@ auto main(int argc, char* argv[]) -> int
 
     write_file(params.log_file, [&](auto& out) { write_data_to_log_file(out, fs_scan.scan_errors, search_result); });
 
-    ProgramSummary summary{fs_scan.files.size(),
-                           search_result.matched_files,
-                           search_result.matched_patterns,
-                           get_elapsed_time(timer_start, Clock::now()),
-                           params.threads_count,
-                           params.result_file,
-                           params.log_file};
+    ProgramSummary summary{.searched_files = fs_scan.files.size(),
+                           .matched_files = search_result.matched_files,
+                           .matched_patterns = search_result.matched_patterns,
+                           .elapsed_ms = get_elapsed_time(timer_start, Clock::now()),
+                           .used_threads = params.threads_count,
+                           .result_file = params.result_file,
+                           .log_file = params.log_file};
 
     print_output_to_cmd(summary);
 

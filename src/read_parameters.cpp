@@ -1,5 +1,10 @@
 #include "../include/read_parameters.hpp"
 
+#include <cstddef>
+#include <cxxopts.hpp>
+#include <filesystem>
+#include <iostream>
+
 namespace fs = std::filesystem;
 
 void print_help()
@@ -53,13 +58,13 @@ bool read_cmdline_parameters(int argc, char* argv[], CmdParams& params, ErrorLog
         return false;
     }
 
-    if (result.count("help"))
+    if (result.contains("help"))
     {
         params.help_requested = true;
         return true;
     }
 
-    if (!result.count("pattern"))
+    if (!result.contains("pattern"))
     {
         errors.emplace_back(scan_err::cli_invalid_argument, "Pattern not provided.");
         return false;

@@ -1,5 +1,11 @@
 #include "../include/search_files.hpp"
 
+#include <algorithm>
+#include <atomic>
+#include <fstream>
+#include <mutex>
+#include <thread>
+
 static bool has_forbidden_extension(const fs::path& file)
 {
     static const std::vector<std::string> blocked = {".o", ".a", ".so", ".obj", ".exe", ".dll", ".bin", ".tmp"};
@@ -45,10 +51,9 @@ static bool is_directory_accessible(const fs::path& dir, ErrorLogEntryList& deni
     if (!can_enter)
     {
         denied.emplace_back(scan_err::directory_permission_failure, "Permission denied (enter): " + dir.string());
-        return false;
     }
 
-    return true;
+    return can_enter;
 }
 
 static void handle_file_entry(const fs::path& path, FsScanResult& out)
@@ -138,7 +143,7 @@ ProcessFileResult process_file(const std::filesystem::path& file_path, const std
     fs::file_status file_status = fs::status(file_path, error_code);
     if (error_code)
     {
-        return {std::nullopt, ErrorLogEntry{scan_err::file_status_failure,
+        return {.matches = std::nullopt, .error = ErrorLogEntry{scan_err::file_status_failure,
                                             "Failed to stat: " + file_path.string() + " : " + error_code.message()}};
     }
 
@@ -150,15 +155,15 @@ ProcessFileResult process_file(const std::filesystem::path& file_path, const std
 
     if (!can_read)
     {
-        return {std::nullopt,
-                ErrorLogEntry{scan_err::file_read_permission_failure, "Permission denied: " + file_path.string()}};
+        return {.matches = std::nullopt,
+                .error = ErrorLogEntry{scan_err::file_read_permission_failure, "Permission denied: " + file_path.string()}};
     }
 
     // 3. try to open file
     std::ifstream file(file_path);
     if (!file.is_open())
     {
-        return {std::nullopt, ErrorLogEntry{scan_err::file_open_failure, "Cannot open file: " + file_path.string()}};
+        return {.matches = std::nullopt, .error=ErrorLogEntry{scan_err::file_open_failure, "Cannot open file: " + file_path.string()}};
     }
 
     // normal read
@@ -173,7 +178,7 @@ ProcessFileResult process_file(const std::filesystem::path& file_path, const std
         line_number++;
     }
 
-    return {std::move(matched_pattern_lines), std::nullopt};
+    return {.matches = std::move(matched_pattern_lines), .error=std::nullopt};
 }
 
 static void worker_atomic(std::atomic_size_t& index, const FilePaths& files, const std::string& pattern,
@@ -184,7 +189,7 @@ static void worker_atomic(std::atomic_size_t& index, const FilePaths& files, con
     constexpr size_t EXPECTED_MATCH_PERCENTAGE = 10;
     const std::string thread_id_hash = std::to_string(std::hash<std::thread::id>{}(std::this_thread::get_id()));
     const size_t total_files_count = files.size();
-    const size_t approx_files_per_thread = total_files_count / total_threads + 1;
+    const size_t approx_files_per_thread = (total_files_count / total_threads) + 1;
 
     ThreadLogEntryList local_logs;
     local_logs.reserve(approx_files_per_thread);
@@ -241,10 +246,13 @@ static void worker_atomic(std::atomic_size_t& index, const FilePaths& files, con
 void process_files_with_thread_pool(const FilePaths& files_paths, SearchRunResult& run_results,
                                     const std::string& pattern, const size_t threads_count)
 {
-    std::mutex results_mutex, logs_mutex;
+    std::mutex results_mutex;
+    std::mutex logs_mutex;
     std::vector<std::thread> threads;
     threads.reserve(threads_count);
-    std::atomic_size_t index{0}, matched_files_count{0}, matched_patterns_count{0};
+    std::atomic_size_t index{0};
+    std::atomic_size_t matched_files_count{0};
+    std::atomic_size_t matched_patterns_count{0};
 
     for (size_t i = 0; i < threads_count; i++)
     {

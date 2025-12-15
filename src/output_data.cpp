@@ -1,5 +1,8 @@
 #include "../include/output_data.hpp"
 
+#include <algorithm>
+#include <chrono>
+
 void write_data_to_result_file(std::ofstream& out, const SearchResults& results)
 {
     if (results.empty())
