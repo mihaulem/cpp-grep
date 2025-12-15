@@ -1,80 +1,99 @@
 #include "../include/read_parameters.hpp"
 
-namespace fs = std::filesystem;                   
+#include <cstddef>
+#include <cxxopts.hpp>
+#include <filesystem>
+#include <iostream>
 
-// A helper function to simplify the main part.
-template<class T>
-std::ostream& operator<<(std::ostream& os, const std::vector<T>& v)
+namespace fs = std::filesystem;
+
+void print_help()
 {
-    copy(v.begin(), v.end(), std::ostream_iterator<T>(os, " ")); 
-    return os;
+    std::cout <<
+        R"(Usage: cpp-grep [OPTIONS]
+
+    Multi-threaded recursive grep-like search tool (C++20).
+
+    Options:
+    positional, --pattern <string>       Pattern to search for (required).
+    -d,         --dir <path>             Root directory to scan (required).
+    -t,         --threads <n>            Number of worker threads (default: hardware_concurrency).
+    -r,         --result-file <file>     Path to output results file (optional).
+    -l,         --log-file <file>        Path to log file with scan/report info (optional).
+    -h,         --help                   Print this help message and exit.
+
+    Examples:
+    cpp-grep hello --dir ./project
+    cpp-grep TODO -d src --threads 8
+    cpp-grep --pattern main -d . -r out.txt -l scan.log
+
+    Notes:
+    - Hidden files and directories are included.
+    - Files larger than MAX_FILE_SIZE are skipped.
+    - Forbidden extensions: .o, .a, .so, .obj, .exe, .dll, .bin, .tmp
+    - Search is literal (not regex).
+)";
 }
 
-static void print_help_and_exit(const cxxopts::Options& opts)
+bool read_cmdline_parameters(int argc, char* argv[], CmdParams& params, ErrorLogEntryList& errors)
 {
-    std::cout << opts.help() << "\n";
-    exit(0);
-}
+    cxxopts::Options options("cpp-grep", "Fast multi-threaded file search");
 
-static void error_and_exit(const std::string& msg, const cxxopts::Options& opts)
-{
-    std::cerr << "Error: " << msg << "\n\n";
-    std::cout << opts.help() << "\n";
-    exit(1);
-}
+    options.add_options()("pattern", "Pattern to search for", cxxopts::value<std::string>())(
+        "d,dir", "Directory to search in", cxxopts::value<std::string>()->default_value(fs::current_path().string()))(
+        "l,log-file", "Log file name", cxxopts::value<std::string>()->default_value("grep.log"))(
+        "r,result-file", "Result file name", cxxopts::value<std::string>()->default_value("grep.txt"))(
+        "t,threads", "Threads count", cxxopts::value<size_t>()->default_value("4"))("h,help", "Show help");
 
-bool read_cmdline_parametrs(int argc,
-                            char* argv[],
-                            std::string& pattern,
-                            std::string& directory,
-                            std::string& log_file,
-                            std::string& result_file,
-                            size_t& threads)
-{
+    options.parse_positional({"pattern"});
+
+    cxxopts::ParseResult result;
     try
     {
-        cxxopts::Options options("cpp-grep", "Fast multi-threaded file search");
-
-        options.add_options()
-            ("pattern", "Pattern to search for",
-                cxxopts::value<std::string>())
-
-            ("d,dir", "Directory to search in",
-                cxxopts::value<std::string>()->default_value(fs::current_path().string()))
-
-            ("l,log-file", "Name of log file",
-                cxxopts::value<std::string>()->default_value("grep.log"))
-
-            ("r,result-file", "Name of result file",
-                cxxopts::value<std::string>()->default_value("grep.txt"))
-
-            ("t,threads", "Number of threads",
-                cxxopts::value<size_t>()->default_value("4"))
-
-            ("h,help", "Show help");
-
-        // tell to cxxopts that "pattern" is a positional argument
-        options.parse_positional({"pattern"});
-
-        auto result = options.parse(argc, argv);
-
-        if (result.count("help")) {print_help_and_exit(options);}
-
-        if (!result.count("pattern")) {error_and_exit("Pattern not provided", options);}
-
-        // write values to OUT parameters
-        pattern     = result["pattern"].as<std::string>();
-        directory   = result["dir"].as<std::string>();
-        log_file    = result["log-file"].as<std::string>();
-        result_file = result["result-file"].as<std::string>();
-        threads     = result["threads"].as<size_t>();
-
-
-        return false;  // SUCCESS
+        result = options.parse(argc, argv);
     }
     catch (const std::exception& e)
     {
-        std::cerr << "Exception while parsing options: " << e.what() << "\n";
+        errors.emplace_back(scan_err::cli_invalid_argument, std::string("CLI parse error: ") + e.what());
+        return false;
+    }
+
+    if (result.contains("help"))
+    {
+        params.help_requested = true;
         return true;
     }
+
+    if (!result.contains("pattern"))
+    {
+        errors.emplace_back(scan_err::cli_invalid_argument, "Pattern not provided.");
+        return false;
+    }
+
+    // extract values
+    params.pattern = result["pattern"].as<std::string>();
+    params.root_dir = result["dir"].as<std::string>();
+    params.log_file = result["log-file"].as<std::string>();
+    params.result_file = result["result-file"].as<std::string>();
+    params.threads_count = result["threads"].as<size_t>();
+
+    if (params.pattern.empty())
+    {
+        errors.emplace_back(scan_err::cli_invalid_argument, "Pattern cannot be empty.");
+        return false;
+    }
+
+    if (!fs::exists(params.root_dir))
+    {
+        errors.emplace_back(scan_err::cli_invalid_argument, "Directory does not exist: " + params.root_dir);
+        return false;
+    }
+
+    if (params.threads_count == 0)
+    {
+        errors.emplace_back(scan_err::cli_invalid_argument, "Threads count must be >= 1.");
+        return false;
+    }
+
+    return true;
 }

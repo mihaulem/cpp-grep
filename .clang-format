@@ -1,0 +1,14 @@
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 120
+
+BreakBeforeBraces: Allman
+Cpp11BracedListStyle: true
+PointerAlignment: Left
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortBlocksOnASingleLine: Always
+AllowShortIfStatementsOnASingleLine: true
+NamespaceIndentation: All
+SortIncludes: true
+SpaceBeforeParens: ControlStatements
+SpacesInContainerLiterals: true

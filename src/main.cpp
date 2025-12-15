@@ -1,61 +1,45 @@
+#include "../include/output_data.hpp"
 #include "../include/read_parameters.hpp"
 #include "../include/search_files.hpp"
-#include "../include/output_data.hpp"
 
 // https://gitlab.com/yelling_mimik/cpp-grep-r-task.git
 
-int main(int argc, char *argv[])
+auto main(int argc, char* argv[]) -> int
 {
-//Init parameters
-    std::string input_data, directory_name, log_file_name, result_file_name;
-    size_t threads_count;
+    // Init parameters
+    CmdParams params;
+    ErrorLogEntryList errors;
+    if (!read_cmdline_parameters(argc, argv, params, errors)) { return EXIT_FAILURE; }
 
-    if (read_cmdline_parametrs( argc, 
-                                argv, 
-                                input_data, 
-                                directory_name, 
-                                log_file_name, 
-                                result_file_name, 
-                                threads_count))
-    {return EXIT_FAILURE;}
+    if (params.help_requested)
+    {
+        print_help();
+        return EXIT_SUCCESS;
+    }
 
-    const std::string pattern = input_data; 
+    const fs::path root_dir(params.root_dir);
 
-//Start processing files
-    const auto timer_start = std::chrono::high_resolution_clock::now();
+    // Start processing files
+    const auto timer_start = Clock::now();
+    FsScanResult fs_scan = collect_file_paths(root_dir);
+    SearchRunResult search_result;
 
-    std::vector<fs::path> file_paths; 
-    get_all_files_paths(file_paths, directory_name);
-    int searched_files_count = file_paths.size();
+    process_files_with_thread_pool(fs_scan.files, search_result, params.pattern, params.threads_count);
 
-    std::atomic_uint matched_files_count{0};
-    std::atomic_uint matched_patterns_count{0};
-    SearchResults results;
-    AllThreadLogs logs;
+    // Output results
+    write_file(params.result_file, [&](auto& out) { write_data_to_result_file(out, search_result.results); });
 
-    process_files_with_thread_pool( file_paths, 
-                                    matched_files_count, 
-                                    matched_patterns_count, 
-                                    results, 
-                                    logs, 
-                                    pattern, 
-                                    threads_count);
+    write_file(params.log_file, [&](auto& out) { write_data_to_log_file(out, fs_scan.scan_errors, search_result); });
 
-                                    
-//Output results
-    write_program_data(result_file_name, results, write_data_to_result_file);
+    ProgramSummary summary{.searched_files = fs_scan.files.size(),
+                           .matched_files = search_result.matched_files,
+                           .matched_patterns = search_result.matched_patterns,
+                           .elapsed_ms = get_elapsed_time(timer_start, Clock::now()),
+                           .used_threads = params.threads_count,
+                           .result_file = params.result_file,
+                           .log_file = params.log_file};
 
-    write_program_data(log_file_name, logs, write_data_to_log_file);
-
-    const auto program_duration = get_elapsed_time(timer_start, std::chrono::high_resolution_clock::now());
-
-    print_output_to_cmd(searched_files_count, 
-                        matched_files_count, 
-                        matched_patterns_count,
-                        result_file_name, 
-                        log_file_name, 
-                        threads_count, 
-                        program_duration);
+    print_output_to_cmd(summary);
 
     return EXIT_SUCCESS;
 }

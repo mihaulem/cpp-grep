@@ -1,0 +1,130 @@
+stages:
+  - build
+  - test
+  - tidy
+  - asan
+  - tsan
+  - coverage
+
+variables:
+  BUILD_DIR: build
+  CMAKE_BUILD_TYPE: Debug
+  CTEST_OUTPUT_ON_FAILURE: "1"
+
+# -----------------------
+# Build stage
+# -----------------------
+build:
+  stage: build
+  image: gcc:11
+  before_script:
+    - apt-get update -y
+    - apt-get install -y --fix-missing cmake clang-tidy
+    - rm -rf build
+    - mkdir build
+  script:
+    - cmake -S . -B build -DCMAKE_CXX_EXTENSIONS=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+    - cmake --build build -j$(nproc)
+  artifacts:
+    paths:
+      - build/
+      - compile_commands.json
+    expire_in: 1 week
+
+# -----------------------
+# Test stage
+# -----------------------
+test:
+  stage: test
+  image: gcc:11
+  before_script:
+    - apt-get update -y
+    - apt-get install -y --fix-missing cmake
+  script:
+    - cmake --build build -j$(nproc)
+    - cd build
+    - ctest --output-on-failure
+  artifacts:
+    when: on_failure
+    paths:
+      - build/Testing/Temporary/LastTest.log
+
+# -----------------------
+# Clang-tidy stage
+# -----------------------
+clang-tidy:
+  stage: tidy
+  image: gcc:11
+  before_script:
+    - apt-get update -y
+    - apt-get install -y --fix-missing cmake clang-tidy
+  script:
+    - cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+    - clang-tidy --quiet $(find src -name '*.cpp') --system-headers=false --header-filter='^(src|include)/' -- -std=c++20 -Iinclude -Ithird_party
+  allow_failure: true
+
+# -----------------------
+# ASAN stage
+# -----------------------
+asan:
+  stage: asan
+  image: ubuntu:22.04
+  before_script:
+    - apt-get update -y
+    - apt-get install -y --fix-missing cmake clang ninja-build
+    - rm -rf build
+  script:
+    - export CC=clang
+    - export CXX=clang++
+    - cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DENABLE_SANITIZERS=ON -DSANITIZER=asan
+    - cmake --build build -j$(nproc)
+    - cd build
+    - export ASAN_OPTIONS=detect_leaks=1:abort_on_error=1
+    - export UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1
+    - ctest --output-on-failure
+
+# -----------------------
+# TSAN stage
+# -----------------------
+tsan:
+  stage: tsan
+  image: ubuntu:22.04
+  allow_failure: true
+  before_script:
+    - apt-get update -y
+    - apt-get install -y --fix-missing cmake clang ninja-build
+    - rm -rf build
+  script:
+    - export CC=clang
+    - export CXX=clang++
+    - cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DENABLE_SANITIZERS=ON -DSANITIZER=tsan
+    - cmake --build build -j$(nproc)
+    - cd build
+    - export TSAN_OPTIONS=halt_on_error=1:verbosity=1
+    - ctest --output-on-failure || true
+
+# -----------------------
+# Coverage stage
+# -----------------------
+coverage:
+  stage: coverage
+  image: gcc:11
+  before_script:
+    - apt-get update -y
+    - apt-get install -y --fix-missing cmake lcov
+    - rm -rf build
+  script:
+    - cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="--coverage" -DCMAKE_EXE_LINKER_FLAGS="--coverage"
+    - cmake --build build -j$(nproc)
+    - cd build
+    - ctest --output-on-failure
+    - lcov --capture --directory . --output-file coverage_full.info
+    - PROJECT_ROOT=$(realpath ..)
+    - lcov --extract coverage_full.info "$PROJECT_ROOT/src/*" "$PROJECT_ROOT/include/*" --output-file coverage_filtered.info
+    - lcov --list coverage_filtered.info
+    - cp coverage_filtered.info coverage.info
+  artifacts:
+    paths:
+      - build/coverage.info
+    expire_in: 1 week
+  coverage: '/lines\.*: (\d+\.\d+\%)/'
