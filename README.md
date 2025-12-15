@@ -2,9 +2,9 @@
 
 **cpp-grep** is a fast, multi-threaded, recursive file search utility inspired by `grep -r`, written in modern **C++20**.
 
-The tool performs recursive directory traversal, filters files based on configurable rules, processes files concurrently using a thread pool, and produces deterministic, structured output.
+The tool performs recursive directory traversal, applies configurable file filters, processes files concurrently using a thread pool, and produces deterministic, structured output.
 
-This project is designed as a **systems-level C++ showcase**, demonstrating practical engineering trade-offs rather than a minimal demo.
+This project is designed as a **systems-level C++ showcase**, focusing on correctness, robustness, and engineering trade-offs rather than minimalism.
 
 ---
 
@@ -39,34 +39,41 @@ This project demonstrates practical use of:
 
 This project uses **GitLab CI** with multiple quality gates enabled:
 
-- Build & unit tests
+- Build and unit tests
 - **Clang-Tidy** static analysis (non-blocking)
-- **AddressSanitizer + UndefinedBehaviorSanitizer**
-- **ThreadSanitizer** (manual, non-blocking)
+- **AddressSanitizer** and **UndefinedBehaviorSanitizer**
+- **ThreadSanitizer** (non-blocking, documented limitations)
 - **Code coverage**, filtered strictly to project sources (`src/`, `include/`)
 
-The CI pipeline is intentionally strict on correctness while keeping developer ergonomics reasonable.
+The CI pipeline is intentionally strict on correctness while remaining developer-friendly.
 
 ---
 
 ## Command-line Usage
+
+```text
 cpp-grep [OPTIONS]
+```
 
 ### Required
+
 - `<pattern>` — substring to search for
 - `-d, --dir <path>` — root directory to scan
 
 ### Optional
+
 - `-t, --threads <n>` — number of worker threads (default: 4)
 - `-r, --result-file <file>` — output file for matches
 - `-l, --log-file <file>` — detailed diagnostic log
 - `-h, --help` — show help message
 
-### Example
+### Examples
 
+```bash
 cpp-grep hello -d ./project
 cpp-grep TODO -d src -t 8
 cpp-grep main -d . -r out.txt -l scan.log
+```
 
 ---
 
@@ -74,29 +81,29 @@ cpp-grep main -d . -r out.txt -l scan.log
 
 ### Result File
 
-Sorted by number of matches (descending):
+Results are sorted by number of matches (descending):
 
+```text
 In file: src/main.cpp
-Line 42: TODO: refactor worker logic
-Line 81: TODO: rewrite help handler
-shell
-Copy code
+  Line 42: TODO: refactor worker logic
+  Line 81: TODO: rewrite help handler
+--------------------------------
+```
 
 ### Log File
 
+```text
 [SCAN ERRORS]
-(-4) Failed to stat: build/temp.o : Permission denied
+  (-4) Failed to stat: build/temp.o : Permission denied
 
 [FILE READ ERRORS]
-(-7) Cannot open file: /etc/shadow
+  (-7) Cannot open file: /etc/shadow
 
 [THREAD LOGS]
 [Thread 1230981231]
-3 matches in: src/main.cpp
-1 matches in: include/search_files.hpp
-
-yaml
-Copy code
+  3 matches in: src/main.cpp
+  1 matches in: include/search_files.hpp
+```
 
 ---
 
@@ -104,19 +111,17 @@ Copy code
 
 ### Build (CMake)
 
+```bash
 cmake -S . -B build
 cmake --build build
-
-shell
-Copy code
+```
 
 ### Run Tests
 
+```bash
 cd build
 ctest --output-on-failure
-
-yaml
-Copy code
+```
 
 ### Requirements
 
@@ -127,14 +132,14 @@ Copy code
 
 ## Project Structure
 
-src/ # core implementation
-include/ # public headers
-tests/ # unit and integration tests
-README.md
+```text
+src/            # core implementation
+include/        # public headers
+third_party/    # third party headers
+tests/          # unit and integration tests
 CMakeLists.txt
-
-yaml
-Copy code
+README.md
+```
 
 ---
 
