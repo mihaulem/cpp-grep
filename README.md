@@ -1,5 +1,8 @@
 # cpp-grep — Multi-threaded Recursive Search Tool (C++20)
 
+[![pipeline status](https://gitlab.com/yelling_mimic/cpp-grep/badges/main/pipeline.svg)](https://gitlab.com/yelling_mimic/cpp-grep/-/commits/main)
+[![coverage report](https://gitlab.com/yelling_mimic/cpp-grep/badges/main/coverage.svg)](https://gitlab.com/yelling_mimic/cpp-grep/-/commits/main)
+
 **cpp-grep** is a fast, multi-threaded, recursive file search utility inspired by `grep -r`, written in modern **C++20**.
 
 The tool performs recursive directory traversal, applies configurable file filters, processes files concurrently using a thread pool, and produces deterministic, structured output.
