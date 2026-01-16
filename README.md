@@ -22,6 +22,7 @@ This project demonstrates practical use of:
 - Command-line parsing with **cxxopts**
 - Deterministic output formatting
 - Unit and integration testing with **Catch2**
+- Multi-stage **Docker** builds for reproducible environments
 
 ---
 
@@ -35,6 +36,20 @@ This project demonstrates practical use of:
 - Filtering by forbidden file extensions
 - Automatic skipping of oversized files
 - Detailed error reporting (permissions, unreadable files, I/O failures)
+
+---
+
+## Docker
+
+Build the image:
+```bash
+docker build -t cpp-grep 
+```
+
+Run:
+```bash
+docker run --rm cpp-grep --help
+```
 
 ---
 
@@ -54,7 +69,7 @@ The CI pipeline is intentionally strict on correctness while remaining developer
 
 ## Command-line Usage
 
-```text
+```bash
 cpp-grep [OPTIONS]
 ```
 

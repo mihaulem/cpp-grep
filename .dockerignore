@@ -1,0 +1,14 @@
+# Build artifacts
+build/
+*.o
+*.out
+
+# VCS
+.git/
+.gitlab/
+
+# IDE / editor
+.vscode/
+
+# Caches
+.cache/
