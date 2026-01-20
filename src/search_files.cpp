@@ -143,7 +143,9 @@ ProcessFileResult process_file(const std::filesystem::path& file_path, const std
     fs::file_status file_status = fs::status(file_path, error_code);
     if (error_code)
     {
-        return {.matches = std::nullopt, .error = ErrorLogEntry{scan_err::file_status_failure,
+        return {.total_matches = 0,
+                .matched_lines = std::nullopt, 
+                .error = ErrorLogEntry{scan_err::file_status_failure,
                                             "Failed to stat: " + file_path.string() + " : " + error_code.message()}};
     }
 
@@ -155,7 +157,8 @@ ProcessFileResult process_file(const std::filesystem::path& file_path, const std
 
     if (!can_read)
     {
-        return {.matches = std::nullopt,
+        return {.total_matches = 0,
+                .matched_lines = std::nullopt,
                 .error = ErrorLogEntry{scan_err::file_read_permission_failure, "Permission denied: " + file_path.string()}};
     }
 
@@ -163,22 +166,39 @@ ProcessFileResult process_file(const std::filesystem::path& file_path, const std
     std::ifstream file(file_path);
     if (!file.is_open())
     {
-        return {.matches = std::nullopt, .error=ErrorLogEntry{scan_err::file_open_failure, "Cannot open file: " + file_path.string()}};
+        return {.total_matches = 0, 
+                .matched_lines = std::nullopt, 
+                .error=ErrorLogEntry{scan_err::file_open_failure, "Cannot open file: " + file_path.string()}};
     }
 
     // normal read
     int line_number{1};
     std::string line;
     ProcessFileResult result;
+    std::size_t total_matches = 0;
     FileMatches matched_pattern_lines;
 
     while (std::getline(file, line))
     {
-        if (line.find(pattern) != std::string::npos) { matched_pattern_lines.emplace_back(line_number, line); }
+        // if (line.find(pattern) != std::string::npos) { matched_pattern_lines.emplace_back(line_number, line); }
+        // line_number++;
+
+        std::size_t pos = 0;
+        bool add_line = false;
+
+        while ((pos = line.find(pattern, pos)) != std::string::npos) 
+        {
+            total_matches++;
+            pos += pattern.size(); // non-overlapping
+            add_line = true;
+        }
+
+        if (add_line) { matched_pattern_lines.emplace_back(line_number, line); }
+
         line_number++;
     }
 
-    return {.matches = std::move(matched_pattern_lines), .error=std::nullopt};
+    return {.total_matches = total_matches, .matched_lines = std::move(matched_pattern_lines), .error=std::nullopt};
 }
 
 static void worker_atomic(std::atomic_size_t& index, const FilePaths& files, const std::string& pattern,
@@ -210,9 +230,9 @@ static void worker_atomic(std::atomic_size_t& index, const FilePaths& files, con
             continue;
         }
 
-        FileMatches& matches = result.matches.value();
+        FileMatches& matches = result.matched_lines.value();
         const std::string file_name = files[file_index].string();
-        const size_t match_count = matches.size();
+        const size_t match_count = result.total_matches;
 
         if (match_count > 0)
         {

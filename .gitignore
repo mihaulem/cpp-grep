@@ -22,6 +22,7 @@
 *.idx
 *.txt
 *.log
+*.csv
 *.sql
 *.sqlite
 
@@ -48,3 +49,6 @@ other/
 .vscode/
 compile_commands.json
 
+# Ignore Benchmark Data
+bench_data/
+bench/
