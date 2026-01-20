@@ -177,23 +177,34 @@ ProcessFileResult process_file(const std::filesystem::path& file_path, const std
     ProcessFileResult result;
     std::size_t total_matches = 0;
     FileMatches matched_pattern_lines;
+    const std::size_t pat_len = pattern.size();
+
 
     while (std::getline(file, line))
     {
-        // if (line.find(pattern) != std::string::npos) { matched_pattern_lines.emplace_back(line_number, line); }
-        // line_number++;
-
-        std::size_t pos = 0;
-        bool add_line = false;
-
-        while ((pos = line.find(pattern, pos)) != std::string::npos) 
+        // empty pattern matches every line once
+        if (pattern.empty()) 
         {
-            total_matches++;
-            pos += pattern.size(); // non-overlapping
-            add_line = true;
+            matched_pattern_lines.emplace_back(line_number, line);
+            total_matches += 1;
+            line_number++;
+            continue;
         }
 
-        if (add_line) { matched_pattern_lines.emplace_back(line_number, line); }
+        std::size_t pos = line.find(pattern);
+        if (pos == std::string::npos)
+        {
+            line_number++;
+            continue;
+        }
+
+        matched_pattern_lines.emplace_back(line_number, line);
+
+        while (pos != std::string::npos) 
+        {
+            total_matches++;
+            pos = line.find(pattern, pos + pat_len); // non-overlapping
+        }
 
         line_number++;
     }

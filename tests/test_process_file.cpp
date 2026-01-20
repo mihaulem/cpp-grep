@@ -3,7 +3,7 @@
 #include "../include/search_files.hpp"
 #include "temp_utils.hpp"
 
-TEST_CASE("process_file: empty pattern matches every line")
+TEST_CASE("process_file: empty pattern matches every line once")
 {
     TempFile temp("t_empty_pattern.txt");
     temp.write("first\n"
@@ -103,10 +103,13 @@ TEST_CASE("process_file: multiple matches in every line")
 
 
     REQUIRE((*res.matched_lines)[0].first == 1);
-    REQUIRE((*res.matched_lines)[0].second == "first hello world");
+    REQUIRE((*res.matched_lines)[0].second == "first hello world; second hello world; third hello world;");
 
-    REQUIRE((*res.matched_lines)[1].first == 3);
-    REQUIRE((*res.matched_lines)[1].second == "second hello world");
+    REQUIRE((*res.matched_lines)[1].first == 2);
+    REQUIRE((*res.matched_lines)[1].second == "fourth hello world; fifth hello world");
+
+    REQUIRE((*res.matched_lines)[2].first == 3);
+    REQUIRE((*res.matched_lines)[2].second == "sixs hello world; seventh hello world; eights hello world; ninth hello world;");
 }
 
 TEST_CASE("process_file: pattern contains special characters")
