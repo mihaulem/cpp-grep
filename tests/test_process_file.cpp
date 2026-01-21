@@ -1,4 +1,4 @@
-#include "catch.hpp"
+#include <catch2/catch_test_macros.hpp>
 
 #include "../include/search_files.hpp"
 #include "temp_utils.hpp"

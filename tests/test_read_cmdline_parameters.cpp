@@ -1,7 +1,7 @@
 // tests/test_read_parameters.cpp
 #include "../include/read_parameters.hpp" // або шлях до вашого header
 #include "../include/types.hpp"           // де визначено CmdParams та ErrorLogEntryList, scan_err
-#include "catch.hpp"
+#include <catch2/catch_test_macros.hpp>
 #include <string>
 #include <vector>
 
