@@ -9,6 +9,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <thread>
 
 struct CmdParams
 {
@@ -16,7 +17,7 @@ struct CmdParams
     std::string root_dir;
     std::string result_file;
     std::string log_file;
-    size_t threads_count = 1;
+    size_t threads_count = std::max(1u, std::thread::hardware_concurrency());
     bool help_requested = false;
 };
 

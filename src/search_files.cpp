@@ -217,15 +217,16 @@ static void worker_atomic(std::atomic_size_t& index, const FilePaths& files, con
                           std::atomic_size_t& matched_files, std::atomic_size_t& patterns_count,
                           const size_t total_threads)
 {
-    constexpr size_t EXPECTED_MATCH_PERCENTAGE = 10;
-    const std::string thread_id_hash = std::to_string(std::hash<std::thread::id>{}(std::this_thread::get_id()));
     const size_t total_files_count = files.size();
     const size_t approx_files_per_thread = (total_files_count / total_threads) + 1;
-
-    ThreadLogEntryList local_logs;
-    local_logs.reserve(approx_files_per_thread);
+    constexpr size_t EXPECTED_MATCH_PERCENTAGE = 10;
+    
     SearchResults local_results;
     local_results.reserve(approx_files_per_thread / EXPECTED_MATCH_PERCENTAGE); // assuming 10% of files may match
+    
+    ThreadLogEntryList local_logs;
+    local_logs.reserve(approx_files_per_thread);
+    
     ErrorLogEntryList local_errors;
 
     while (true)
@@ -264,10 +265,11 @@ static void worker_atomic(std::atomic_size_t& index, const FilePaths& files, con
                                    std::make_move_iterator(local_results.end()));
     }
 
+    std::string thread_id_hash = std::to_string(std::hash<std::thread::id>{}(std::this_thread::get_id()));
     // writing local logs and errors to shared logs
     {
         std::scoped_lock lock(logs_mutex);
-        run_results.thread_logs.emplace_back(thread_id_hash, std::move(local_logs));
+        run_results.thread_logs.emplace_back(std::move(thread_id_hash), std::move(local_logs));
         run_results.file_read_errors.insert(run_results.file_read_errors.end(),
                                             std::make_move_iterator(local_errors.begin()),
                                             std::make_move_iterator(local_errors.end()));
@@ -277,25 +279,25 @@ static void worker_atomic(std::atomic_size_t& index, const FilePaths& files, con
 void process_files_with_thread_pool(const FilePaths& files_paths, SearchRunResult& run_results,
                                     const std::string& pattern, const size_t threads_count)
 {
-    std::mutex results_mutex;
-    std::mutex logs_mutex;
-    std::vector<std::thread> threads;
-    threads.reserve(threads_count);
     std::atomic_size_t index{0};
     std::atomic_size_t matched_files_count{0};
     std::atomic_size_t matched_patterns_count{0};
+    std::mutex results_mutex;
+    std::mutex logs_mutex;
 
-    for (size_t i = 0; i < threads_count; i++)
+    // launch threads
     {
-        threads.emplace_back(worker_atomic, std::ref(index), std::cref(files_paths), std::cref(pattern),
-                             std::ref(run_results), std::ref(results_mutex), std::ref(logs_mutex),
-                             std::ref(matched_files_count), std::ref(matched_patterns_count), threads_count);
+        std::vector<std::jthread> threads;
+        threads.reserve(threads_count);
+
+        for (size_t i = 0; i < threads_count; i++)
+        {
+            threads.emplace_back(worker_atomic, std::ref(index), std::cref(files_paths), std::cref(pattern),
+                                std::ref(run_results), std::ref(results_mutex), std::ref(logs_mutex),
+                                std::ref(matched_files_count), std::ref(matched_patterns_count), threads_count);
+        }        
     }
 
-    for (auto& thread : threads)
-    {
-        thread.join();
-    }
     run_results.matched_files = matched_files_count.load();
     run_results.matched_patterns = matched_patterns_count.load();
 }
