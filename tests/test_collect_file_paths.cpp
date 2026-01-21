@@ -1,6 +1,7 @@
 #include "../include/search_files.hpp"
-#include "catch.hpp"
+#include <catch2/catch_test_macros.hpp>
 #include "temp_utils.hpp"
+#include <unistd.h>
 
 TEST_CASE("collect_file_paths: basic directory is scanned correctly")
 {
@@ -32,11 +33,15 @@ TEST_CASE("collect_file_paths: iteration failure produces error entry")
     }
     else
     {
-        REQUIRE(result.scan_errors.size() >= 1);
+        REQUIRE(result.scan_errors.size());
         bool has_iteration = false;
-        for (auto& e : result.scan_errors)
+        for (auto& err : result.scan_errors)
         {
-            if (e.code == scan_err::iteration_failure) has_iteration = true;
+            if (err.code == scan_err::iteration_failure) 
+            {
+                has_iteration = true;
+                break;
+            }
         }
 
         REQUIRE(has_iteration == true);

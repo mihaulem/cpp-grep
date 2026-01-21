@@ -1,4 +1,6 @@
-#include "catch.hpp"
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_contains.hpp>
+#include <catch2/matchers/catch_matchers_vector.hpp>
 
 #ifdef __linux__
 #include <sys/stat.h>
@@ -10,7 +12,7 @@
 
 // Tests for scan_dir() with signature:
 //
-//   void scan_dir(const fs::path& dir, FsScanResult& out, std::error_code& ec)
+//   void scan_dir(const fs::path& dir, FsScanResult& out, std::error_code& err_code)
 
 using namespace Catch::Matchers;
 using namespace std::string_literals;
@@ -20,11 +22,11 @@ TEST_CASE("scan_dir: empty directory produces no files and no errors")
     TempDir dir("scan_empty");
 
     FsScanResult out;
-    std::error_code ec;
+    std::error_code err_code;
 
-    scan_dir(dir.path, out, ec);
+    scan_dir(dir.path, out, err_code);
 
-    REQUIRE(ec.value() == 0);
+    REQUIRE(err_code.value() == 0);
     if (std::getenv("CI") != nullptr || geteuid() == 0)
     {
         // In GitLab CI (Docker root), unreadable directories are still readable
@@ -46,23 +48,23 @@ TEST_CASE("scan_dir: collects files in flat directory")
     dir.create_file("c.md", "ccc");
 
     FsScanResult out;
-    std::error_code ec;
+    std::error_code err_code;
 
-    scan_dir(dir.path, out, ec);
+    scan_dir(dir.path, out, err_code);
 
-    REQUIRE(ec.value() == 0);
+    REQUIRE(err_code.value() == 0);
     REQUIRE(out.scan_errors.empty());
     REQUIRE(out.files.size() == 3);
 
     std::vector<std::string> names;
-    for (auto& f : out.files)
+    for (auto& file : out.files)
     {
-        names.push_back(f.filename().string());
+        names.push_back(file.filename().string());
     }
 
-    REQUIRE_THAT(names, VectorContains("a.txt"s));
-    REQUIRE_THAT(names, VectorContains("b.cpp"s));
-    REQUIRE_THAT(names, VectorContains("c.md"s));
+    REQUIRE_THAT(names, Contains("a.txt"s));
+    REQUIRE_THAT(names, Contains("b.cpp"s));
+    REQUIRE_THAT(names, Contains("c.md"s));
 }
 
 TEST_CASE("scan_dir: nested directory traversal works")
@@ -79,24 +81,24 @@ TEST_CASE("scan_dir: nested directory traversal works")
     sub3.create_file("l3.txt", "333");
 
     FsScanResult out;
-    std::error_code ec;
+    std::error_code err_code;
 
-    scan_dir(root.path, out, ec);
+    scan_dir(root.path, out, err_code);
 
-    REQUIRE(ec.value() == 0);
+    REQUIRE(err_code.value() == 0);
     REQUIRE(out.scan_errors.empty());
     REQUIRE(out.files.size() == 4);
 
     std::vector<std::string> names;
-    for (auto& f : out.files)
+    for (auto& file : out.files)
     {
-        names.push_back(f.filename().string());
+        names.push_back(file.filename().string());
     }
 
-    REQUIRE_THAT(names, VectorContains("root.txt"s));
-    REQUIRE_THAT(names, VectorContains("l1.txt"s));
-    REQUIRE_THAT(names, VectorContains("l2.txt"s));
-    REQUIRE_THAT(names, VectorContains("l3.txt"s));
+    REQUIRE_THAT(names, Contains("root.txt"s));
+    REQUIRE_THAT(names, Contains("l1.txt"s));
+    REQUIRE_THAT(names, Contains("l2.txt"s));
+    REQUIRE_THAT(names, Contains("l3.txt"s));
 }
 
 TEST_CASE("scan_dir: unreadable root directory produces an error (Linux only)")
@@ -110,14 +112,14 @@ TEST_CASE("scan_dir: unreadable root directory produces an error (Linux only)")
 #endif
 
     FsScanResult out;
-    std::error_code ec;
+    std::error_code err_code;
 
-    scan_dir(root.path, out, ec);
+    scan_dir(root.path, out, err_code);
 
 #ifdef __linux__
     REQUIRE(out.files.empty());
     REQUIRE_FALSE(out.scan_errors.empty());
-    REQUIRE(ec.value() == 0);
+    REQUIRE(err_code.value() == 0);
 #else
     REQUIRE(out.files.size() >= 0);
 #endif
@@ -142,21 +144,21 @@ TEST_CASE("scan_dir: root ok but nested directory without permissions is skipped
 #endif
 
     FsScanResult out;
-    std::error_code ec;
+    std::error_code err_code;
 
-    scan_dir(root.path, out, ec);
+    scan_dir(root.path, out, err_code);
 
 #ifdef __linux__
     REQUIRE(out.files.size() == 2);
 
     std::vector<std::string> names;
-    for (auto& f : out.files)
+    for (auto& file : out.files)
     {
-        names.push_back(f.filename().string());
+        names.push_back(file.filename().string());
     }
 
-    REQUIRE_THAT(names, VectorContains("good1.txt"s));
-    REQUIRE_THAT(names, VectorContains("good2.txt"s));
+    REQUIRE_THAT(names, Contains("good1.txt"s));
+    REQUIRE_THAT(names, Contains("good2.txt"s));
 
     if (std::getenv("CI") == nullptr || geteuid() == 0)
     {
@@ -167,8 +169,8 @@ TEST_CASE("scan_dir: root ok but nested directory without permissions is skipped
         // protected directory must generate an error
         REQUIRE_FALSE(out.scan_errors.empty());
     }
-    // ec must be cleared inside scan_dir
-    REQUIRE(ec.value() == 0);
+    // err_code must be cleared inside scan_dir
+    REQUIRE(err_code.value() == 0);
 #else
     REQUIRE(out.files.size() >= 2);
 #endif
@@ -191,9 +193,9 @@ TEST_CASE("scan_dir: iteration_failure when nested dir is listed but unreadable"
     fs::permissions(sub.path, fs::perms::owner_exec, fs::perm_options::replace);
 
     FsScanResult out;
-    std::error_code ec;
+    std::error_code err_code;
 
-    scan_dir(root.path, out, ec);
+    scan_dir(root.path, out, err_code);
 
     if (std::getenv("CI") != nullptr || geteuid() == 0)
     {
@@ -203,16 +205,22 @@ TEST_CASE("scan_dir: iteration_failure when nested dir is listed but unreadable"
     else
     {
         REQUIRE(out.files.empty());
-        REQUIRE(out.scan_errors.size() >= 1);
+        REQUIRE(!out.scan_errors.empty());
 
         // iterator_failure is logged
         bool found_iteration_failure = false;
-        for (auto& e : out.scan_errors)
-            if (e.code == scan_err::iteration_failure) found_iteration_failure = true;
+        for (auto& err : out.scan_errors)
+        {            
+            if (err.code == scan_err::iteration_failure) 
+            {
+                found_iteration_failure = true;
+                break;
+            }
+        }
 
         REQUIRE(found_iteration_failure == true);
 
-        REQUIRE(ec.value() == 0);
+        REQUIRE(err_code.value() == 0);
     }
 
     // restore permissions
@@ -237,11 +245,11 @@ TEST_CASE("scan_dir: forbidden extensions are skipped")
     dir.create_file("skip.tmp", "x");
 
     FsScanResult out;
-    std::error_code ec;
+    std::error_code err_code;
 
-    scan_dir(dir.path, out, ec);
+    scan_dir(dir.path, out, err_code);
 
-    REQUIRE(ec.value() == 0);
+    REQUIRE(err_code.value() == 0);
     REQUIRE(out.scan_errors.empty());
     REQUIRE(out.files.size() == 1);
 
@@ -263,11 +271,11 @@ TEST_CASE("scan_dir: skips files larger than MAX_FILE_SIZE")
     dir.create_file("small.txt", "OK");
 
     FsScanResult out;
-    std::error_code ec;
+    std::error_code err_code;
 
-    scan_dir(dir.path, out, ec);
+    scan_dir(dir.path, out, err_code);
 
-    REQUIRE(ec.value() == 0);
+    REQUIRE(err_code.value() == 0);
     REQUIRE(out.scan_errors.size() == 1);
     REQUIRE(out.scan_errors[0].code == scan_err::file_too_big);
     REQUIRE(out.files.size() == 1);
@@ -282,18 +290,18 @@ TEST_CASE("scan_dir: broken symlink is logged and skipped")
     root.create_file("good.txt", "ok");
 
     auto broken = root.path / "broken_link";
-    int r = ::symlink("/nonexistent/xyz123", broken.c_str());
-    (void)r; // ignore errors creating symlink
+    int symlink = ::symlink("/nonexistent/xyz123", broken.c_str());
+    (void)symlink; // ignore errors creating symlink
 
     FsScanResult out;
-    std::error_code ec;
+    std::error_code err_code;
 
-    scan_dir(root.path, out, ec);
+    scan_dir(root.path, out, err_code);
 
     std::vector<std::string> names;
-    for (auto& f : out.files)
+    for (auto& file : out.files)
     {
-        names.push_back(f.filename().string());
+        names.push_back(file.filename().string());
     }
 
     // good file present
@@ -303,8 +311,8 @@ TEST_CASE("scan_dir: broken symlink is logged and skipped")
     REQUIRE(std::find(names.begin(), names.end(), "broken_link") == names.end());
 
     // error logged
-    REQUIRE(out.scan_errors.size() >= 1);
-    REQUIRE(ec.value() == 0);
+    REQUIRE(!out.scan_errors.empty());
+    REQUIRE(err_code.value() == 0);
 
 #endif
 }
@@ -320,14 +328,14 @@ TEST_CASE("scan_dir: FIFO special file is skipped without crashing")
     ::mkfifo(fifo_path.c_str(), 0666);
 
     FsScanResult out;
-    std::error_code ec;
+    std::error_code err_code;
 
-    scan_dir(root.path, out, ec);
+    scan_dir(root.path, out, err_code);
 
     std::vector<std::string> names;
-    for (auto& f : out.files)
+    for (auto& file : out.files)
     {
-        names.push_back(f.filename().string());
+        names.push_back(file.filename().string());
     }
 
     // normal file stays
@@ -338,7 +346,7 @@ TEST_CASE("scan_dir: FIFO special file is skipped without crashing")
 
     // Ideally logs an error OR ignores silently (depends on your logic)
     // So only check that nothing breaks:
-    REQUIRE(ec.value() == 0);
+    REQUIRE(err_code.value() == 0);
 #endif
 }
 
@@ -352,14 +360,14 @@ TEST_CASE("scan_dir: files with no extension or strange extension are kept")
     root.create_file("good.txt", "ddd");
 
     FsScanResult out;
-    std::error_code ec;
+    std::error_code err_code;
 
-    scan_dir(root.path, out, ec);
+    scan_dir(root.path, out, err_code);
 
     std::vector<std::string> names;
-    for (auto& f : out.files)
+    for (auto& file : out.files)
     {
-        names.push_back(f.filename().string());
+        names.push_back(file.filename().string());
     }
 
     REQUIRE(std::find(names.begin(), names.end(), "noext") != names.end());
@@ -367,6 +375,6 @@ TEST_CASE("scan_dir: files with no extension or strange extension are kept")
     REQUIRE(std::find(names.begin(), names.end(), "triple...txt") != names.end());
     REQUIRE(std::find(names.begin(), names.end(), "good.txt") != names.end());
 
-    REQUIRE(ec.value() == 0);
+    REQUIRE(err_code.value() == 0);
     REQUIRE(out.scan_errors.empty());
 }

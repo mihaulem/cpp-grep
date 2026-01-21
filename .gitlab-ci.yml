@@ -19,7 +19,7 @@ build:
   image: gcc:11
   before_script:
     - apt-get update -y
-    - apt-get install -y --fix-missing cmake clang-tidy
+    - apt-get install -y --fix-missing cmake clang-tidy git
     - rm -rf build
     - mkdir build
   script:
@@ -47,7 +47,7 @@ test:
   image: gcc:11
   before_script:
     - apt-get update -y
-    - apt-get install -y --fix-missing cmake
+    - apt-get install -y --fix-missing cmake git
   script:
     - cmake --build build -j$(nproc)
     - cd build
@@ -65,7 +65,7 @@ clang-tidy:
   image: gcc:11
   before_script:
     - apt-get update -y
-    - apt-get install -y --fix-missing cmake clang-tidy
+    - apt-get install -y --fix-missing cmake clang-tidy git
   script:
     - cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
     - clang-tidy --quiet $(find src -name '*.cpp') --system-headers=false --header-filter='^(src|include)/' -- -std=c++20 -Iinclude -Ithird_party
@@ -79,7 +79,7 @@ asan:
   image: ubuntu:22.04
   before_script:
     - apt-get update -y
-    - apt-get install -y --fix-missing cmake clang ninja-build
+    - apt-get install -y --fix-missing cmake clang ninja-build git
     - rm -rf build
   script:
     - export CC=clang
@@ -100,7 +100,7 @@ tsan:
   allow_failure: true
   before_script:
     - apt-get update -y
-    - apt-get install -y --fix-missing cmake clang ninja-build
+    - apt-get install -y --fix-missing cmake clang ninja-build git
     - rm -rf build
   script:
     - export CC=clang
@@ -119,7 +119,7 @@ coverage:
   image: gcc:11
   before_script:
     - apt-get update -y
-    - apt-get install -y --fix-missing cmake lcov
+    - apt-get install -y --fix-missing cmake lcov git
     - rm -rf build
   script:
     - cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="--coverage" -DCMAKE_EXE_LINKER_FLAGS="--coverage"

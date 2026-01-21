@@ -1,8 +1,8 @@
-#include "catch.hpp"
-#include <filesystem>
+#include <catch2/catch_test_macros.hpp>
+
 #include <fstream>
 #include <string>
-#include <vector>
+
 
 #include "../include/output_data.hpp"
 #include "../include/types.hpp"
@@ -11,9 +11,9 @@
 // Helper – read whole file
 static std::string read_file(const std::string& path)
 {
-    std::ifstream f(path);
-    REQUIRE(f.is_open());
-    return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+    std::ifstream file(path);
+    REQUIRE(file.is_open());
+    return std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
 }
 
 TEST_CASE("write_data_to_result_file: empty results prints 'No matches found.'")
@@ -43,11 +43,11 @@ TEST_CASE("write_data_to_result_file: single file, single match")
         write_data_to_result_file(out, results);
     }
 
-    std::string t = read_file(tmp.path);
+    std::string content = read_file(tmp.path);
 
-    REQUIRE(t.find("In file: a.txt") != std::string::npos);
-    REQUIRE(t.find("  Line 12: hello world") != std::string::npos);
-    REQUIRE(t.find("--------------------------------") != std::string::npos);
+    REQUIRE(content.find("In file: a.txt") != std::string::npos);
+    REQUIRE(content.find("  Line 12: hello world") != std::string::npos);
+    REQUIRE(content.find("--------------------------------") != std::string::npos);
 }
 
 TEST_CASE("write_data_to_result_file: multiple files sorted by match count descending")
@@ -61,20 +61,19 @@ TEST_CASE("write_data_to_result_file: multiple files sorted by match count desce
         write_data_to_result_file(out, results);
     }
 
-    std::string t = read_file(tmp.path);
+    std::string content = read_file(tmp.path);
 
     // b.txt first (2 matches), then a.txt (1 match)
-    size_t pos_b = t.find("In file: b.txt");
-    size_t pos_a = t.find("In file: a.txt");
-
+    size_t pos_b = content.find("In file: b.txt");
+    size_t pos_a = content.find("In file: a.txt");
     REQUIRE(pos_b != std::string::npos);
     REQUIRE(pos_a != std::string::npos);
     REQUIRE(pos_b < pos_a);
 
-    REQUIRE(t.find("  Line 1: aaa") != std::string::npos);
-    REQUIRE(t.find("  Line 2: bbb") != std::string::npos);
+    REQUIRE(content.find("  Line 1: aaa") != std::string::npos);
+    REQUIRE(content.find("  Line 2: bbb") != std::string::npos);
 
-    REQUIRE(t.find("  Line 10: xxx") != std::string::npos);
+    REQUIRE(content.find("  Line 10: xxx") != std::string::npos);
 }
 
 TEST_CASE("write_data_to_result_file: supports UTF-8 and special characters")
@@ -88,10 +87,10 @@ TEST_CASE("write_data_to_result_file: supports UTF-8 and special characters")
         write_data_to_result_file(out, results);
     }
 
-    std::string t = read_file(tmp.path);
+    std::string content = read_file(tmp.path);
 
-    REQUIRE(t.find("привіт світ") != std::string::npos);
-    REQUIRE(t.find("tabbed line") != std::string::npos);
+    REQUIRE(content.find("привіт світ") != std::string::npos);
+    REQUIRE(content.find("tabbed line") != std::string::npos);
 }
 
 TEST_CASE("write_data_to_result_file: multiple matches inside one file formatted correctly")
@@ -105,11 +104,11 @@ TEST_CASE("write_data_to_result_file: multiple matches inside one file formatted
         write_data_to_result_file(out, results);
     }
 
-    std::string t = read_file(tmp.path);
+    std::string content = read_file(tmp.path);
 
-    REQUIRE(t.find("In file: multi.txt") != std::string::npos);
-    REQUIRE(t.find("  Line 3: alpha") != std::string::npos);
-    REQUIRE(t.find("  Line 50: beta") != std::string::npos);
-    REQUIRE(t.find("  Line 51: gamma") != std::string::npos);
-    REQUIRE(t.find("--------------------------------") != std::string::npos);
+    REQUIRE(content.find("In file: multi.txt") != std::string::npos);
+    REQUIRE(content.find("  Line 3: alpha") != std::string::npos);
+    REQUIRE(content.find("  Line 50: beta") != std::string::npos);
+    REQUIRE(content.find("  Line 51: gamma") != std::string::npos);
+    REQUIRE(content.find("--------------------------------") != std::string::npos);
 }
