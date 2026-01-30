@@ -131,7 +131,7 @@ In file: src/main.cpp
 
 ```bash
 cmake -S . -B build
-cmake --build build
+cmake --build build -j$(nproc)
 ```
 
 ### Run Tests

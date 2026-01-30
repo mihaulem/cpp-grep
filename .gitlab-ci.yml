@@ -10,32 +10,53 @@ variables:
   BUILD_DIR: build
   CMAKE_BUILD_TYPE: Debug
   CTEST_OUTPUT_ON_FAILURE: "1"
+  DEBIAN_FRONTEND: noninteractive
+  CCACHE_DIR: "$CI_PROJECT_DIR/.ccache"
+
+cache:
+  - key: "catch2-v3.5.4"
+    paths:
+      - build/_deps/
+    policy: pull-push
+
+  - key: "ccache-${CI_PROJECT_ID}"
+    paths:
+      - $CI_PROJECT_ID/.ccache
+    policy: pull-push
+
+default:
+  image: gcc:11
+  before_script:
+    - apt-get update -y
+    - apt-get install -y --no-install-recommends --fix-missing ca-certificates cmake git ccache ninja-build 
+    - ccache -M 1G
 
 # -----------------------
 # Build stage
 # -----------------------
 build:
   stage: build
-  image: gcc:11
-  before_script:
-    - apt-get update -y
-    - apt-get install -y --fix-missing cmake clang-tidy git
-    - rm -rf build
-    - mkdir build
   script:
-    - cmake -S . -B build -DCMAKE_CXX_EXTENSIONS=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+    - mkdir -p build
+    - cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_EXTENSIONS=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
     - cmake --build build -j$(nproc)
+    - ccache -s
+    # Avoid "cp: 'build/compile_commands.json' and './compile_commands.json' are the same file"
+    - if [ -f build/compile_commands.json ]; then cp --remove-destination build/compile_commands.json ./compile_commands.json; fi
   artifacts:
     paths:
       - build/
       - compile_commands.json
     expire_in: 1 week
 
+
+# ---------- docker build ----------
 docker-build:
   stage: build
   image: docker:24
   services:
     - docker:dind
+  before_script: []    # skip global apt-get
   script:
     - docker build .
 
@@ -44,12 +65,9 @@ docker-build:
 # -----------------------
 test:
   stage: test
-  image: gcc:11
-  before_script:
-    - apt-get update -y
-    - apt-get install -y --fix-missing cmake git
+  needs:
+    - build
   script:
-    - cmake --build build -j$(nproc)
     - cd build
     - ctest --output-on-failure
   artifacts:
@@ -62,13 +80,14 @@ test:
 # -----------------------
 clang-tidy:
   stage: tidy
-  image: gcc:11
+  image: ubuntu:22.04
   before_script:
     - apt-get update -y
-    - apt-get install -y --fix-missing cmake clang-tidy git
+    - apt-get install -y --no-install-recommends --fix-missing ca-certificates clang-tidy
+  needs:
+    - build
   script:
-    - cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-    - clang-tidy --quiet $(find src -name '*.cpp') --system-headers=false --header-filter='^(src|include)/' -- -std=c++20 -Iinclude -Ithird_party
+    - clang-tidy --quiet -p build $(find src -name '*.cpp') --system-headers=false --header-filter='^(src|include)/'
   allow_failure: true
 
 # -----------------------
@@ -79,7 +98,7 @@ asan:
   image: ubuntu:22.04
   before_script:
     - apt-get update -y
-    - apt-get install -y --fix-missing cmake clang ninja-build git
+    - apt-get install -y --no-install-recommends --fix-missing ca-certificates cmake clang ninja-build git
     - rm -rf build
   script:
     - export CC=clang
@@ -100,7 +119,7 @@ tsan:
   allow_failure: true
   before_script:
     - apt-get update -y
-    - apt-get install -y --fix-missing cmake clang ninja-build git
+    - apt-get install -y --no-install-recommends --fix-missing ca-certificates cmake clang ninja-build git
     - rm -rf build
   script:
     - export CC=clang
@@ -116,13 +135,12 @@ tsan:
 # -----------------------
 coverage:
   stage: coverage
-  image: gcc:11
   before_script:
     - apt-get update -y
-    - apt-get install -y --fix-missing cmake lcov git
+    - apt-get install -y --no-install-recommends --fix-missing ca-certificates cmake lcov git ninja-build build-essential
     - rm -rf build
   script:
-    - cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="--coverage" -DCMAKE_EXE_LINKER_FLAGS="--coverage"
+    - cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="--coverage" -DCMAKE_EXE_LINKER_FLAGS="--coverage"
     - cmake --build build -j$(nproc)
     - cd build
     - ctest --output-on-failure
