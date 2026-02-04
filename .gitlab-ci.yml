@@ -21,7 +21,7 @@ cache:
 
   - key: "ccache-${CI_PROJECT_ID}"
     paths:
-      - $CI_PROJECT_ID/.ccache
+      - .ccache/
     policy: pull-push
 
 default:
@@ -56,6 +56,7 @@ docker-build:
   image: docker:24
   services:
     - docker:dind
+  cache: []    # no workspace cache for docker-only job
   before_script: []    # skip global apt-get
   script:
     - docker build .
