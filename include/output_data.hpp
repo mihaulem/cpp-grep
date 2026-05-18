@@ -4,15 +4,16 @@
 
 namespace fs = std::filesystem;
 
-template <typename WriterFunc> void write_file(const std::string& filename, WriterFunc writer)
+template <typename WriterFunc> bool write_file(const std::string& filename, WriterFunc writer)
 {
     std::ofstream out(filename);
     if (!out.is_open())
     {
         std::cerr << "Error: could not open file: " << filename << "\n";
-        return;
+        return false;
     }
     writer(out);
+    return true;
 }
 
 void write_data_to_result_file(std::ofstream& /*out*/, const SearchResults& /*results*/);

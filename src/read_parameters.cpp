@@ -83,9 +83,17 @@ bool read_cmdline_parameters(int argc, char* argv[], CmdParams& params, ErrorLog
         return false;
     }
 
-    if (!fs::exists(params.root_dir))
+    std::error_code status_error;
+    fs::file_status root_status = fs::status(params.root_dir, status_error);
+    if (status_error || !fs::exists(root_status))
     {
         errors.emplace_back(scan_err::cli_invalid_argument, "Directory does not exist: " + params.root_dir);
+        return false;
+    }
+
+    if (!fs::is_directory(root_status))
+    {
+        errors.emplace_back(scan_err::cli_invalid_argument, "Path is not a directory: " + params.root_dir);
         return false;
     }
 

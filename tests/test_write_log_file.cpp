@@ -81,7 +81,7 @@ TEST_CASE("write_data_to_log_file: prints thread logs for single thread")
     ErrorLogEntryList scan_errors;
 
     SearchRunResult run_res;
-    run_res.thread_logs = {{"0", {{5, "a.txt"}, {2, "b.txt"}}}};
+    run_res.thread_logs = {{0, {{5, "a.txt"}, {2, "b.txt"}}}};
 
     {
         std::ofstream out(tmp.path);
@@ -91,7 +91,7 @@ TEST_CASE("write_data_to_log_file: prints thread logs for single thread")
     std::string content = read_file(tmp.path);
 
     REQUIRE(content.find("[THREAD LOGS]") != std::string::npos);
-    REQUIRE(content.find("[Thread 0]") != std::string::npos);
+    REQUIRE(content.find("[Worker 0]") != std::string::npos);
     REQUIRE(content.find("5 matches in: a.txt") != std::string::npos);
     REQUIRE(content.find("2 matches in: b.txt") != std::string::npos);
 }
@@ -103,7 +103,7 @@ TEST_CASE("write_data_to_log_file: prints thread logs for multiple threads")
     ErrorLogEntryList scan_errors;
 
     SearchRunResult run_res;
-    run_res.thread_logs = {{"1", {{1, "f1.txt"}}}, {"2", {{3, "f2.txt"}, {7, "f3.txt"}}}};
+    run_res.thread_logs = {{1, {{1, "f1.txt"}}}, {2, {{3, "f2.txt"}, {7, "f3.txt"}}}};
 
     {
         std::ofstream out(tmp.path);
@@ -112,12 +112,60 @@ TEST_CASE("write_data_to_log_file: prints thread logs for multiple threads")
 
     std::string content = read_file(tmp.path);
 
-    REQUIRE(content.find("[Thread 1]") != std::string::npos);
+    REQUIRE(content.find("[Worker 1]") != std::string::npos);
     REQUIRE(content.find("1 matches in: f1.txt") != std::string::npos);
 
-    REQUIRE(content.find("[Thread 2]") != std::string::npos);
+    REQUIRE(content.find("[Worker 2]") != std::string::npos);
     REQUIRE(content.find("3 matches in: f2.txt") != std::string::npos);
     REQUIRE(content.find("7 matches in: f3.txt") != std::string::npos);
+}
+
+TEST_CASE("write_data_to_log_file: sorts thread groups by id")
+{
+    TempFile tmp("test_log_thread_sorted_groups.txt");
+
+    SearchRunResult run_res;
+    run_res.thread_logs = {{10, {{1, "f10.txt"}}}, {2, {{1, "f2.txt"}}}, {1, {{1, "f1.txt"}}}};
+
+    {
+        std::ofstream out(tmp.path);
+        write_data_to_log_file(out, {}, run_res);
+    }
+
+    std::string content = read_file(tmp.path);
+    size_t pos_1 = content.find("[Worker 1]");
+    size_t pos_2 = content.find("[Worker 2]");
+    size_t pos_10 = content.find("[Worker 10]");
+
+    REQUIRE(pos_1 != std::string::npos);
+    REQUIRE(pos_2 != std::string::npos);
+    REQUIRE(pos_10 != std::string::npos);
+    REQUIRE(pos_1 < pos_2);
+    REQUIRE(pos_2 < pos_10);
+}
+
+TEST_CASE("write_data_to_log_file: sorts same-count entries by file path")
+{
+    TempFile tmp("test_log_thread_sorted_entries.txt");
+
+    SearchRunResult run_res;
+    run_res.thread_logs = {{0, {{2, "z.txt"}, {2, "a.txt"}, {5, "top.txt"}}}};
+
+    {
+        std::ofstream out(tmp.path);
+        write_data_to_log_file(out, {}, run_res);
+    }
+
+    std::string content = read_file(tmp.path);
+    size_t pos_top = content.find("5 matches in: top.txt");
+    size_t pos_a = content.find("2 matches in: a.txt");
+    size_t pos_z = content.find("2 matches in: z.txt");
+
+    REQUIRE(pos_top != std::string::npos);
+    REQUIRE(pos_a != std::string::npos);
+    REQUIRE(pos_z != std::string::npos);
+    REQUIRE(pos_top < pos_a);
+    REQUIRE(pos_a < pos_z);
 }
 
 TEST_CASE("write_data_to_log_file: combination of scan errors, file read errors, and logs")
@@ -128,7 +176,7 @@ TEST_CASE("write_data_to_log_file: combination of scan errors, file read errors,
 
     SearchRunResult run_res;
     run_res.file_read_errors = {{-7, "cannot open file"}};
-    run_res.thread_logs = {{"0", {{10, "file1.txt"}}}};
+    run_res.thread_logs = {{0, {{10, "file1.txt"}}}};
 
     {
         std::ofstream out(tmp.path);
@@ -144,6 +192,6 @@ TEST_CASE("write_data_to_log_file: combination of scan errors, file read errors,
     REQUIRE(content.find("(-7) cannot open file") != std::string::npos);
 
     REQUIRE(content.find("[THREAD LOGS]") != std::string::npos);
-    REQUIRE(content.find("[Thread 0]") != std::string::npos);
+    REQUIRE(content.find("[Worker 0]") != std::string::npos);
     REQUIRE(content.find("10 matches in: file1.txt") != std::string::npos);
 }

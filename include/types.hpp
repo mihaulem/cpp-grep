@@ -54,7 +54,8 @@ using FilePaths = std::vector<std::filesystem::path>;
 
 using ErrorLogEntryList = std::vector<ErrorLogEntry>;
 using ThreadLogEntryList = std::vector<FileLogEntry>;
-using AllThreadLogs = std::vector<std::pair<std::string, ThreadLogEntryList>>;
+using WorkerLogEntry = std::pair<size_t, ThreadLogEntryList>;
+using AllThreadLogs = std::vector<WorkerLogEntry>;
 
 using Match = std::pair<int, std::string>;
 using FileMatches = std::vector<Match>;
@@ -95,7 +96,6 @@ namespace scan_err
     static constexpr int iteration_failure = -3;            // directory_iterator failure
     static constexpr int file_size_failure = -5;            // cannot get file size
     static constexpr int file_status_failure = -4;          // stat() on file failed during scan
-    static constexpr int file_read_permission_failure = -6; // permission denied during process_file
     static constexpr int file_open_failure = -7;            // cannot open file during process_file
     static constexpr int file_too_big = -8;                 // file exceeds maximum allowed size
 } // namespace scan_err

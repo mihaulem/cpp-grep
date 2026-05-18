@@ -76,6 +76,26 @@ TEST_CASE("write_data_to_result_file: multiple files sorted by match count desce
     REQUIRE(content.find("  Line 10: xxx") != std::string::npos);
 }
 
+TEST_CASE("write_data_to_result_file: equal match counts are sorted by filename")
+{
+    TempFile tmp("test_result_sorted_tie.txt");
+
+    SearchResults results = {{"z.txt", {{1, "z"}}}, {"a.txt", {{1, "a"}}}};
+
+    {
+        std::ofstream out(tmp.path);
+        write_data_to_result_file(out, results);
+    }
+
+    std::string content = read_file(tmp.path);
+    size_t pos_a = content.find("In file: a.txt");
+    size_t pos_z = content.find("In file: z.txt");
+
+    REQUIRE(pos_a != std::string::npos);
+    REQUIRE(pos_z != std::string::npos);
+    REQUIRE(pos_a < pos_z);
+}
+
 TEST_CASE("write_data_to_result_file: supports UTF-8 and special characters")
 {
     TempFile tmp("test_result_utf8.txt");

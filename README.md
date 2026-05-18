@@ -118,7 +118,7 @@ In file: src/main.cpp
   (-7) Cannot open file: /etc/shadow
 
 [THREAD LOGS]
-[Thread 1230981231]
+[Worker 0]
   3 matches in: src/main.cpp
   1 matches in: include/search_files.hpp
 ```
