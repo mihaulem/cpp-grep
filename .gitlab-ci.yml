@@ -129,7 +129,7 @@ tsan:
     - cmake --build build -j$(nproc)
     - cd build
     - export TSAN_OPTIONS=halt_on_error=1:verbosity=1
-    - ctest --output-on-failure || true
+    - ctest --output-on-failure
 
 # -----------------------
 # Coverage stage

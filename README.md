@@ -43,7 +43,7 @@ This project demonstrates practical use of:
 
 Build the image:
 ```bash
-docker build -t cpp-grep 
+docker build -t cpp-grep .
 ```
 
 Run:
@@ -76,13 +76,13 @@ cpp-grep [OPTIONS]
 ### Required
 
 - `<pattern>` — substring to search for
-- `-d, --dir <path>` — root directory to scan
 
 ### Optional
 
+- `-d, --dir <path>` — root directory to scan (default: current directory)
 - `-t, --threads <n>` — number of worker threads (default: 4)
-- `-r, --result-file <file>` — output file for matches
-- `-l, --log-file <file>` — detailed diagnostic log
+- `-r, --result-file <file>` — output file for matches (default: `grep.txt`)
+- `-l, --log-file <file>` — detailed diagnostic log (default: `grep.log`)
 - `-h, --help` — show help message
 
 ### Examples

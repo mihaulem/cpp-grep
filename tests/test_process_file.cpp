@@ -3,7 +3,7 @@
 #include "../include/search_files.hpp"
 #include "temp_utils.hpp"
 
-TEST_CASE("process_file: empty pattern matches every line once")
+TEST_CASE("process_file internal API: empty pattern matches every line once")
 {
     TempFile temp("t_empty_pattern.txt");
     temp.write("first\n"

@@ -1,8 +1,14 @@
 # Build artifacts
 build/
 build-ninja/
+build*/
+bin/
+obj/
 *.o
 *.out
+compile_commands.json
+grep.txt
+grep.log
 
 # VCS
 .git/
@@ -10,6 +16,16 @@ build-ninja/
 
 # IDE / editor
 .vscode/
+.clangd
 
 # Caches
 .cache/
+.ccache/
+.venv/
+__pycache__/
+
+# Benchmark generated data
+benchmark/results/
+benchmark/plots/
+benchmark/data/
+benchmark/bench_100it_3warmup/

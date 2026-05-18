@@ -1,5 +1,7 @@
 # Keep requirements files (do not ignore). Add additional requirement files here if needed
-!benchmark/requirements.txt# Compiled source
+!benchmark/requirements.txt
+
+# Compiled source
 
 ###################
 *.com

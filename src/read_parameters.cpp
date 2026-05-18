@@ -16,10 +16,10 @@ void print_help()
 
     Options:
     positional, --pattern <string>       Pattern to search for (required).
-    -d,         --dir <path>             Root directory to scan (required).
-    -t,         --threads <n>            Number of worker threads (default: hardware_concurrency).
-    -r,         --result-file <file>     Path to output results file (optional).
-    -l,         --log-file <file>        Path to log file with scan/report info (optional).
+    -d,         --dir <path>             Root directory to scan (default: current directory).
+    -t,         --threads <n>            Number of worker threads (default: 4).
+    -r,         --result-file <file>     Path to output results file (default: grep.txt).
+    -l,         --log-file <file>        Path to log file with scan/report info (default: grep.log).
     -h,         --help                   Print this help message and exit.
 
     Examples:
