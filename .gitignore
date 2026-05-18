@@ -46,11 +46,29 @@ Thumbs.db
 
 # Ignore build directories
 build/
+build-*/
+build_*/
 build-ninja/
+cmake-build-*/
+out/
 bin/
 obj/
 other/
 __pycache__/
+
+# CMake/Ninja generated files
+CMakeFiles/
+CMakeCache.txt
+CTestTestfile.cmake
+DartConfiguration.tcl
+cmake_install.cmake
+build.ninja
+.ninja_deps
+.ninja_log
+_deps/
+Testing/
+*.a
+*.lib
 
 # VS Code settings (optional)
 .vscode/
