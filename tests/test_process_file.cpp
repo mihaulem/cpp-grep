@@ -3,7 +3,11 @@
 #include "../include/search_files.hpp"
 #include "temp_utils.hpp"
 
-TEST_CASE("process_file: empty pattern matches every line once")
+#ifdef __linux__
+#include <unistd.h>
+#endif
+
+TEST_CASE("process_file internal API: empty pattern matches every line once")
 {
     TempFile temp("t_empty_pattern.txt");
     temp.write("first\n"
@@ -13,9 +17,9 @@ TEST_CASE("process_file: empty pattern matches every line once")
     ProcessFileResult res = process_file(temp.path, "");
 
     REQUIRE_FALSE(res.error.has_value());
-    REQUIRE(res.matched_lines.has_value());
+    const auto& matches = res.matched_lines;
     REQUIRE(res.total_matches == 3);
-    REQUIRE(res.matched_lines->size() == 3);
+    REQUIRE(matches.size() == 3);
 }
 
 TEST_CASE("process_file: one match first line")
@@ -26,11 +30,11 @@ TEST_CASE("process_file: one match first line")
     ProcessFileResult res = process_file(temp.path, "hello");
 
     REQUIRE(res.error == std::nullopt);
-    REQUIRE(res.matched_lines.has_value());
-    REQUIRE(res.matched_lines->size() == 1);
+    const auto& matches = res.matched_lines;
+    REQUIRE(matches.size() == 1);
     REQUIRE(res.total_matches == 1);
-    REQUIRE(res.matched_lines->at(0).first == 1);
-    REQUIRE(res.matched_lines->at(0).second == "hello");
+    REQUIRE(matches.at(0).first == 1);
+    REQUIRE(matches.at(0).second == "hello");
 }
 
 TEST_CASE("process_file: pattern present only as partial token")
@@ -42,12 +46,12 @@ TEST_CASE("process_file: pattern present only as partial token")
     ProcessFileResult res = process_file(temp.path, "hello ");
 
     REQUIRE_FALSE(res.error.has_value());
-    REQUIRE(res.matched_lines.has_value());
-    REQUIRE(res.matched_lines->size() == 1);
+    const auto& matches = res.matched_lines;
+    REQUIRE(matches.size() == 1);
     REQUIRE(res.total_matches == 1);
 
-    REQUIRE((*res.matched_lines)[0].first == 2);
-    REQUIRE((*res.matched_lines)[0].second == "hello world");
+    REQUIRE(matches[0].first == 2);
+    REQUIRE(matches[0].second == "hello world");
 }
 
 TEST_CASE("process_file: multiple matches in one line")
@@ -58,11 +62,11 @@ TEST_CASE("process_file: multiple matches in one line")
     ProcessFileResult res = process_file(temp.path, "hello");
 
     REQUIRE_FALSE(res.error.has_value());
-    REQUIRE(res.matched_lines.has_value());
-    REQUIRE(res.matched_lines->size() == 1);
+    const auto& matches = res.matched_lines;
+    REQUIRE(matches.size() == 1);
     REQUIRE(res.total_matches == 3);
-    REQUIRE((*res.matched_lines)[0].first == 1);
-    REQUIRE((*res.matched_lines)[0].second == "hello world; hello world; hello world;");
+    REQUIRE(matches[0].first == 1);
+    REQUIRE(matches[0].second == "hello world; hello world; hello world;");
 }
 
 TEST_CASE("process_file: multiple matches in multiple lines")
@@ -75,16 +79,16 @@ TEST_CASE("process_file: multiple matches in multiple lines")
     ProcessFileResult res = process_file(temp.path, "hello");
 
     REQUIRE_FALSE(res.error.has_value());
-    REQUIRE(res.matched_lines.has_value());
-    REQUIRE(res.matched_lines->size() == 2);
+    const auto& matches = res.matched_lines;
+    REQUIRE(matches.size() == 2);
     REQUIRE(res.total_matches == 2);
 
 
-    REQUIRE((*res.matched_lines)[0].first == 1);
-    REQUIRE((*res.matched_lines)[0].second == "first hello world");
+    REQUIRE(matches[0].first == 1);
+    REQUIRE(matches[0].second == "first hello world");
 
-    REQUIRE((*res.matched_lines)[1].first == 3);
-    REQUIRE((*res.matched_lines)[1].second == "second hello world");
+    REQUIRE(matches[1].first == 3);
+    REQUIRE(matches[1].second == "second hello world");
 }
 
 TEST_CASE("process_file: multiple matches in every line")
@@ -97,19 +101,19 @@ TEST_CASE("process_file: multiple matches in every line")
     ProcessFileResult res = process_file(temp.path, "hello");
 
     REQUIRE_FALSE(res.error.has_value());
-    REQUIRE(res.matched_lines.has_value());
-    REQUIRE(res.matched_lines->size() == 3);
+    const auto& matches = res.matched_lines;
+    REQUIRE(matches.size() == 3);
     REQUIRE(res.total_matches == 9);
 
 
-    REQUIRE((*res.matched_lines)[0].first == 1);
-    REQUIRE((*res.matched_lines)[0].second == "first hello world; second hello world; third hello world;");
+    REQUIRE(matches[0].first == 1);
+    REQUIRE(matches[0].second == "first hello world; second hello world; third hello world;");
 
-    REQUIRE((*res.matched_lines)[1].first == 2);
-    REQUIRE((*res.matched_lines)[1].second == "fourth hello world; fifth hello world");
+    REQUIRE(matches[1].first == 2);
+    REQUIRE(matches[1].second == "fourth hello world; fifth hello world");
 
-    REQUIRE((*res.matched_lines)[2].first == 3);
-    REQUIRE((*res.matched_lines)[2].second == "sixs hello world; seventh hello world; eights hello world; ninth hello world;");
+    REQUIRE(matches[2].first == 3);
+    REQUIRE(matches[2].second == "sixs hello world; seventh hello world; eights hello world; ninth hello world;");
 }
 
 TEST_CASE("process_file: pattern contains special characters")
@@ -122,9 +126,9 @@ TEST_CASE("process_file: pattern contains special characters")
     ProcessFileResult res = process_file(temp.path, "a*c");
 
     REQUIRE_FALSE(res.error.has_value());
-    REQUIRE(res.matched_lines.has_value());
-    REQUIRE(res.matched_lines->size() == 1);
-    REQUIRE((*res.matched_lines)[0].second == "a*c");
+    const auto& matches = res.matched_lines;
+    REQUIRE(matches.size() == 1);
+    REQUIRE(matches[0].second == "a*c");
 }
 
 TEST_CASE("process_file: no matches")
@@ -135,8 +139,8 @@ TEST_CASE("process_file: no matches")
     ProcessFileResult res = process_file(temp.path, "hello");
 
     REQUIRE_FALSE(res.error.has_value());
-    REQUIRE(res.matched_lines.has_value());
-    REQUIRE(res.matched_lines->empty());
+    const auto& matches = res.matched_lines;
+    REQUIRE(matches.empty());
 }
 
 TEST_CASE("process_file: empty file")
@@ -147,15 +151,15 @@ TEST_CASE("process_file: empty file")
     ProcessFileResult res = process_file(temp.path, "hello");
 
     REQUIRE_FALSE(res.error.has_value());
-    REQUIRE(res.matched_lines.has_value());
-    REQUIRE(res.matched_lines->empty());
+    const auto& matches = res.matched_lines;
+    REQUIRE(matches.empty());
 }
 
 TEST_CASE("process_file: missing file")
 {
     ProcessFileResult res = process_file("no_such_file_123.txt", "hello");
 
-    REQUIRE_FALSE(res.matched_lines.has_value());
+    REQUIRE(res.matched_lines.empty());
     REQUIRE(res.error.has_value());
 }
 
@@ -171,19 +175,26 @@ TEST_CASE("process_file: returns error for unreadable file")
 
 #ifdef __linux__
     fs::permissions(file_path, fs::perms::none, fs::perm_options::replace);
+    PermissionRestoreGuard restore_permissions{file_path, fs::perms::owner_all};
 #endif
 
     ProcessFileResult res = process_file(file_path, "secret");
 
 #ifdef __linux__
-    REQUIRE_FALSE(res.matched_lines.has_value());
-    REQUIRE(res.error.has_value());
+    if (std::getenv("CI") != nullptr || geteuid() == 0)
+    {
+        SUCCEED(); // root in CI may still open the file
+    }
+    else
+    {
+        REQUIRE(res.matched_lines.empty());
+        const auto error = res.error;
+        REQUIRE(error.has_value());
+        REQUIRE((*error).code == scan_err::file_open_failure);
+    }
 #else
     // On Windows perms don't behave reliably
-    if (res.matched_lines.has_value()) REQUIRE(res.matched_lines->empty());
+    REQUIRE(res.matched_lines.empty());
 #endif
 
-#ifdef __linux__
-    fs::permissions(file_path, fs::perms::owner_all, fs::perm_options::replace);
-#endif
 }

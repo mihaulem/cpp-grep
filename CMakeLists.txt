@@ -1,21 +1,25 @@
 cmake_minimum_required(VERSION 3.16)
 project(cpp_grep)
 
-enable_testing()
-include(FetchContent)
+include(CTest)
 
-FetchContent_Declare(
-  Catch2
-  GIT_REPOSITORY https://github.com/catchorg/Catch2.git
-  GIT_TAG v3.5.4
-)
+if(BUILD_TESTING)
+    include(FetchContent)
 
-FetchContent_MakeAvailable(Catch2)
+    FetchContent_Declare(
+      Catch2
+      GIT_REPOSITORY https://github.com/catchorg/Catch2.git
+      GIT_TAG v3.5.4
+      GIT_SHALLOW TRUE
+    )
+
+    FetchContent_MakeAvailable(Catch2)
+endif()
 
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON CACHE BOOL "Export compile_commands.json")
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 
@@ -38,7 +42,9 @@ target_link_libraries(cppgrep_lib PUBLIC Threads::Threads)
 add_executable(cpp-grep src/main.cpp)
 target_link_libraries(cpp-grep PRIVATE cppgrep_lib)
 
-add_subdirectory(tests)
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()
 
 # --------------------------------------------------------
 # Sanitizers support 
@@ -85,10 +91,11 @@ if(ENABLE_SANITIZERS)
     endforeach()
 endif()
 
-if(CMAKE_EXPORT_COMPILE_COMMANDS)
-    execute_process(
-        COMMAND ${CMAKE_COMMAND} -E create_symlink
+if(CMAKE_EXPORT_COMPILE_COMMANDS AND CMAKE_GENERATOR MATCHES "Ninja|Makefiles")
+    add_custom_target(copy_compile_commands ALL
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 ${CMAKE_BINARY_DIR}/compile_commands.json
                 ${CMAKE_SOURCE_DIR}/compile_commands.json
+        COMMENT "Copying compile_commands.json to source directory"
     )
 endif()

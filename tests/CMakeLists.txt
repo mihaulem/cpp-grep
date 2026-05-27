@@ -19,3 +19,29 @@ add_executable(integration_tests
 
 target_link_libraries(integration_tests PRIVATE cppgrep_lib Catch2::Catch2WithMain)
 add_test(NAME integration_tests COMMAND integration_tests)
+
+add_test(NAME cli_help COMMAND $<TARGET_FILE:cpp-grep> --help)
+
+add_test(NAME cli_missing_pattern
+         COMMAND ${CMAKE_COMMAND}
+                 "-DCPP_GREP_EXE=$<TARGET_FILE:cpp-grep>"
+                 "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+                 "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+                 "-DCASE=missing_pattern"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/check_cli.cmake")
+
+add_test(NAME cli_invalid_result_file
+         COMMAND ${CMAKE_COMMAND}
+                 "-DCPP_GREP_EXE=$<TARGET_FILE:cpp-grep>"
+                 "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+                 "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+                 "-DCASE=invalid_result_file"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/check_cli.cmake")
+
+add_test(NAME cli_dir_is_file
+         COMMAND ${CMAKE_COMMAND}
+                 "-DCPP_GREP_EXE=$<TARGET_FILE:cpp-grep>"
+                 "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+                 "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+                 "-DCASE=dir_is_file"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/check_cli.cmake")

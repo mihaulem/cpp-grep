@@ -43,7 +43,7 @@ This project demonstrates practical use of:
 
 Build the image:
 ```bash
-docker build -t cpp-grep 
+docker build -t cpp-grep .
 ```
 
 Run:
@@ -76,13 +76,13 @@ cpp-grep [OPTIONS]
 ### Required
 
 - `<pattern>` — substring to search for
-- `-d, --dir <path>` — root directory to scan
 
 ### Optional
 
+- `-d, --dir <path>` — root directory to scan (default: current directory)
 - `-t, --threads <n>` — number of worker threads (default: 4)
-- `-r, --result-file <file>` — output file for matches
-- `-l, --log-file <file>` — detailed diagnostic log
+- `-r, --result-file <file>` — output file for matches (default: `grep.txt`)
+- `-l, --log-file <file>` — detailed diagnostic log (default: `grep.log`)
 - `-h, --help` — show help message
 
 ### Examples
@@ -118,7 +118,7 @@ In file: src/main.cpp
   (-7) Cannot open file: /etc/shadow
 
 [THREAD LOGS]
-[Thread 1230981231]
+[Worker 0]
   3 matches in: src/main.cpp
   1 matches in: include/search_files.hpp
 ```
@@ -127,17 +127,17 @@ In file: src/main.cpp
 
 ## Build & Test
 
-### Build (CMake)
+### Build (CMake + Ninja)
 
 ```bash
-cmake -S . -B build
-cmake --build build
+cmake -S . -B build-ninja -G Ninja -DCMAKE_BUILD_TYPE=Debug
+cmake --build build-ninja -j$(nproc)
 ```
 
 ### Run Tests
 
 ```bash
-cd build
+cd build-ninja
 ctest --output-on-failure
 ```
 
@@ -145,6 +145,33 @@ ctest --output-on-failure
 
 - C++20-compatible compiler (GCC 11+, Clang 13+, MSVC 2022+)
 - POSIX threads (Linux/macOS)
+- Ninja (recommended; used in CI)
+
+---
+
+## Benchmarks
+
+Benchmarks are scripted in `benchmark/scripts`, with data generated into
+`benchmark/data` and raw results stored in `benchmark/results/raw_results.csv`.
+Plots are generated into `benchmark/plots` (see `benchmark/README.md` for the
+exact commands).
+
+Metrics per scenario:
+- **Time vs Threads** (median with 25–75% band; log‑Y used when variance spans >1 order)
+- **Speedup vs Threads** (S(n)=T1/Tn) with ideal scaling line and Amdahl fit
+- **Efficiency vs Threads** (E=S/n)
+
+You can inspect plots without embedding them all; the combined overview is:
+`benchmark/plots/speedup_all_scenarios.png`.
+
+### Results (current dataset)
+
+Based on `benchmark/results/raw_results.csv`:
+- **Small**: ~2.0× speedup at 16 threads, efficiency ~0.13 — overhead dominates.
+- **Medium**: ~6.0× speedup at 16 threads, efficiency ~0.38 — gains flatten after ~8 threads.
+- **Large**: ~5.8× speedup at 16 threads, efficiency ~0.36 — best scaling among scenarios, still diminishing returns.
+
+These results align with the plots in `benchmark/plots`.
 
 ---
 

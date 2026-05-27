@@ -1,4 +1,8 @@
-# Compiled source #
+# Keep requirements files (do not ignore). Add additional requirement files here if needed
+!benchmark/requirements.txt
+
+# Compiled source
+
 ###################
 *.com
 *.class
@@ -6,6 +10,7 @@
 *.exe
 *.o
 *.so
+plan.md
 
 # Packages #
 *.7z
@@ -41,14 +46,36 @@ Thumbs.db
 
 # Ignore build directories
 build/
+build-*/
+build_*/
+build-ninja/
+cmake-build-*/
+out/
 bin/
 obj/
 other/
+__pycache__/
+
+# CMake/Ninja generated files
+CMakeFiles/
+CMakeCache.txt
+CTestTestfile.cmake
+DartConfiguration.tcl
+cmake_install.cmake
+build.ninja
+.ninja_deps
+.ninja_log
+_deps/
+Testing/
+*.a
+*.lib
 
 # VS Code settings (optional)
 .vscode/
 compile_commands.json
 
 # Ignore Benchmark Data
-bench_data/
-bench/
+benchmark/results/
+benchmark/plots/
+benchmark/data/
+benchmark/bench_100it_3warmup/

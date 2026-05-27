@@ -17,6 +17,32 @@
 using namespace Catch::Matchers;
 using namespace std::string_literals;
 
+static bool create_file_symlink_or_skip(const fs::path& target, const fs::path& link)
+{
+    std::error_code error_code;
+    fs::create_symlink(target, link, error_code);
+    if (error_code)
+    {
+        WARN("Skipping symlink assertion because this platform/user cannot create file symlinks: "
+             << error_code.message());
+        return false;
+    }
+    return true;
+}
+
+static bool create_directory_symlink_or_skip(const fs::path& target, const fs::path& link)
+{
+    std::error_code error_code;
+    fs::create_directory_symlink(target, link, error_code);
+    if (error_code)
+    {
+        WARN("Skipping symlink assertion because this platform/user cannot create directory symlinks: "
+             << error_code.message());
+        return false;
+    }
+    return true;
+}
+
 TEST_CASE("scan_dir: empty directory produces no files and no errors")
 {
     TempDir dir("scan_empty");
@@ -27,15 +53,7 @@ TEST_CASE("scan_dir: empty directory produces no files and no errors")
     scan_dir(dir.path, out, err_code);
 
     REQUIRE(err_code.value() == 0);
-    if (std::getenv("CI") != nullptr || geteuid() == 0)
-    {
-        // In GitLab CI (Docker root), unreadable directories are still readable
-        SUCCEED();
-    }
-    else
-    {
-        REQUIRE(out.files.empty());
-    }
+    REQUIRE(out.files.empty());
     REQUIRE(out.scan_errors.empty());
 }
 
@@ -109,6 +127,7 @@ TEST_CASE("scan_dir: unreadable root directory produces an error (Linux only)")
 
 #ifdef __linux__
     fs::permissions(sub.path, fs::perms::none, fs::perm_options::replace);
+    PermissionRestoreGuard restore_permissions{sub.path, fs::perms::owner_all};
 #endif
 
     FsScanResult out;
@@ -117,16 +136,20 @@ TEST_CASE("scan_dir: unreadable root directory produces an error (Linux only)")
     scan_dir(root.path, out, err_code);
 
 #ifdef __linux__
-    REQUIRE(out.files.empty());
-    REQUIRE_FALSE(out.scan_errors.empty());
+    if (std::getenv("CI") != nullptr || geteuid() == 0)
+    {
+        SUCCEED(); // root in CI may still read the protected directory
+    }
+    else
+    {
+        REQUIRE(out.files.empty());
+        REQUIRE_FALSE(out.scan_errors.empty());
+    }
     REQUIRE(err_code.value() == 0);
 #else
     REQUIRE(out.files.size() >= 0);
 #endif
 
-#ifdef __linux__
-    fs::permissions(sub.path, fs::perms::owner_all, fs::perm_options::replace);
-#endif
 }
 
 TEST_CASE("scan_dir: root ok but nested directory without permissions is skipped (Linux only)")
@@ -141,6 +164,7 @@ TEST_CASE("scan_dir: root ok but nested directory without permissions is skipped
 
 #ifdef __linux__
     fs::permissions(protected_dir.path, fs::perms::none, fs::perm_options::replace);
+    PermissionRestoreGuard restore_permissions{protected_dir.path, fs::perms::owner_all};
 #endif
 
     FsScanResult out;
@@ -149,36 +173,31 @@ TEST_CASE("scan_dir: root ok but nested directory without permissions is skipped
     scan_dir(root.path, out, err_code);
 
 #ifdef __linux__
-    REQUIRE(out.files.size() == 2);
-
-    std::vector<std::string> names;
-    for (auto& file : out.files)
+    if (std::getenv("CI") != nullptr || geteuid() == 0)
     {
-        names.push_back(file.filename().string());
-    }
-
-    REQUIRE_THAT(names, Contains("good1.txt"s));
-    REQUIRE_THAT(names, Contains("good2.txt"s));
-
-    if (std::getenv("CI") == nullptr || geteuid() == 0)
-    {
-        SUCCEED(); // root in CI does not produce scan errors
+        SUCCEED(); // root in CI may still read the protected directory
+        REQUIRE(err_code.value() == 0);
     }
     else
     {
-        // protected directory must generate an error
+        REQUIRE(out.files.size() == 2);
+
+        std::vector<std::string> names;
+        for (auto& file : out.files)
+        {
+            names.push_back(file.filename().string());
+        }
+
+        REQUIRE_THAT(names, Contains("good1.txt"s));
+        REQUIRE_THAT(names, Contains("good2.txt"s));
+
         REQUIRE_FALSE(out.scan_errors.empty());
+        REQUIRE(err_code.value() == 0);
     }
-    // err_code must be cleared inside scan_dir
-    REQUIRE(err_code.value() == 0);
 #else
     REQUIRE(out.files.size() >= 2);
 #endif
 
-#ifdef __linux__
-    // Restore permissions
-    fs::permissions(protected_dir.path, fs::perms::owner_all, fs::perm_options::replace);
-#endif
 }
 
 TEST_CASE("scan_dir: iteration_failure when nested dir is listed but unreadable")
@@ -191,6 +210,7 @@ TEST_CASE("scan_dir: iteration_failure when nested dir is listed but unreadable"
 
     // deny read but allow execute → metadata OK, listing fails
     fs::permissions(sub.path, fs::perms::owner_exec, fs::perm_options::replace);
+    PermissionRestoreGuard restore_permissions{sub.path, fs::perms::owner_all};
 
     FsScanResult out;
     std::error_code err_code;
@@ -222,10 +242,6 @@ TEST_CASE("scan_dir: iteration_failure when nested dir is listed but unreadable"
 
         REQUIRE(err_code.value() == 0);
     }
-
-    // restore permissions
-    fs::permissions(sub.path, fs::perms::owner_all, fs::perm_options::replace);
-
 #endif
 }
 
@@ -284,14 +300,12 @@ TEST_CASE("scan_dir: skips files larger than MAX_FILE_SIZE")
 
 TEST_CASE("scan_dir: broken symlink is logged and skipped")
 {
-#ifdef __linux__
     TempDir root("scan_broken_symlink");
 
     root.create_file("good.txt", "ok");
 
     auto broken = root.path / "broken_link";
-    int symlink = ::symlink("/nonexistent/xyz123", broken.c_str());
-    (void)symlink; // ignore errors creating symlink
+    if (!create_file_symlink_or_skip(root.path / "missing_target.txt", broken)) { return; }
 
     FsScanResult out;
     std::error_code err_code;
@@ -311,10 +325,100 @@ TEST_CASE("scan_dir: broken symlink is logged and skipped")
     REQUIRE(std::find(names.begin(), names.end(), "broken_link") == names.end());
 
     // error logged
-    REQUIRE(!out.scan_errors.empty());
+    bool found_status_failure = false;
+    for (const auto& err : out.scan_errors)
+    {
+        if (err.code == scan_err::file_status_failure)
+        {
+            found_status_failure = true;
+            break;
+        }
+    }
+    REQUIRE(found_status_failure);
     REQUIRE(err_code.value() == 0);
+}
 
-#endif
+TEST_CASE("scan_dir: symlink directory is skipped without error")
+{
+    TempDir root("scan_symlink_dir");
+
+    root.create_file("root.txt", "ok");
+    auto real_dir = root.create_subdir("real");
+    real_dir.create_file("inside.txt", "skip");
+
+    auto link_path = root.path / "linked_dir";
+    if (!create_directory_symlink_or_skip(real_dir.path, link_path)) { return; }
+
+    FsScanResult out;
+    std::error_code err_code;
+
+    scan_dir(root.path, out, err_code);
+
+    std::vector<std::string> names;
+    for (auto& file : out.files)
+    {
+        names.push_back(file.filename().string());
+    }
+
+    REQUIRE(std::find(names.begin(), names.end(), "root.txt") != names.end());
+    REQUIRE(std::find(names.begin(), names.end(), "inside.txt") != names.end());
+    REQUIRE(std::find(names.begin(), names.end(), "linked_dir") == names.end());
+    REQUIRE(out.scan_errors.empty());
+    REQUIRE(err_code.value() == 0);
+}
+
+TEST_CASE("scan_dir: symlink cycle pointing to parent does not recurse")
+{
+    TempDir root("scan_symlink_cycle");
+    auto child = root.create_subdir("child");
+    child.create_file("inside.txt", "ok");
+
+    auto cycle_link = child.path / "parent_link";
+    if (!create_directory_symlink_or_skip(root.path, cycle_link)) { return; }
+
+    FsScanResult out;
+    std::error_code err_code;
+
+    scan_dir(root.path, out, err_code);
+
+    std::vector<std::string> names;
+    for (auto& file : out.files)
+    {
+        names.push_back(file.filename().string());
+    }
+
+    REQUIRE(std::count(names.begin(), names.end(), "inside.txt") == 1);
+    REQUIRE(std::find(names.begin(), names.end(), "parent_link") == names.end());
+    REQUIRE(out.scan_errors.empty());
+    REQUIRE(err_code.value() == 0);
+}
+
+TEST_CASE("scan_dir: root symlink to directory is scanned")
+{
+    TempDir real_root("scan_root_symlink_real");
+    real_root.create_file("root_link_target.txt", "ok");
+
+    const fs::path link_path = fs::temp_directory_path() / "scan_root_symlink_link";
+    std::error_code cleanup_error;
+    fs::remove(link_path, cleanup_error);
+    if (!create_directory_symlink_or_skip(real_root.path, link_path)) { return; }
+
+    FsScanResult out;
+    std::error_code err_code;
+
+    scan_dir(link_path, out, err_code);
+
+    fs::remove(link_path, cleanup_error);
+
+    std::vector<std::string> names;
+    for (auto& file : out.files)
+    {
+        names.push_back(file.filename().string());
+    }
+
+    REQUIRE(std::find(names.begin(), names.end(), "root_link_target.txt") != names.end());
+    REQUIRE(out.scan_errors.empty());
+    REQUIRE(err_code.value() == 0);
 }
 
 TEST_CASE("scan_dir: FIFO special file is skipped without crashing")

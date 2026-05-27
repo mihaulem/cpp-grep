@@ -16,10 +16,10 @@ void print_help()
 
     Options:
     positional, --pattern <string>       Pattern to search for (required).
-    -d,         --dir <path>             Root directory to scan (required).
-    -t,         --threads <n>            Number of worker threads (default: hardware_concurrency).
-    -r,         --result-file <file>     Path to output results file (optional).
-    -l,         --log-file <file>        Path to log file with scan/report info (optional).
+    -d,         --dir <path>             Root directory to scan (default: current directory).
+    -t,         --threads <n>            Number of worker threads (default: 4).
+    -r,         --result-file <file>     Path to output results file (default: grep.txt).
+    -l,         --log-file <file>        Path to log file with scan/report info (default: grep.log).
     -h,         --help                   Print this help message and exit.
 
     Examples:
@@ -83,9 +83,17 @@ bool read_cmdline_parameters(int argc, char* argv[], CmdParams& params, ErrorLog
         return false;
     }
 
-    if (!fs::exists(params.root_dir))
+    std::error_code status_error;
+    fs::file_status root_status = fs::status(params.root_dir, status_error);
+    if (status_error || !fs::exists(root_status))
     {
         errors.emplace_back(scan_err::cli_invalid_argument, "Directory does not exist: " + params.root_dir);
+        return false;
+    }
+
+    if (!fs::is_directory(root_status))
+    {
+        errors.emplace_back(scan_err::cli_invalid_argument, "Path is not a directory: " + params.root_dir);
         return false;
     }
 

@@ -2,8 +2,12 @@
 #include "../include/read_parameters.hpp" // або шлях до вашого header
 #include "../include/types.hpp"           // де визначено CmdParams та ErrorLogEntryList, scan_err
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
+
+namespace fs = std::filesystem;
 
 // helper that constructs argv easily and keeps storage alive
 static std::vector<const char*> make_argv(const std::vector<std::string>& args, std::vector<std::string>& storage)
@@ -18,10 +22,16 @@ static std::vector<const char*> make_argv(const std::vector<std::string>& args, 
     return ptrs;
 }
 
+static std::string valid_root_dir()
+{
+    return fs::temp_directory_path().string();
+}
+
 TEST_CASE("read_cmdline_parameters: minimal valid input fills params and no errors")
 {
     std::vector<std::string> arg_storage;
-    auto argv = make_argv({"cpp-grep", "--pattern", "hello", "--dir", "/tmp"}, arg_storage);
+    const std::string root_dir = valid_root_dir();
+    auto argv = make_argv({"cpp-grep", "--pattern", "hello", "--dir", root_dir}, arg_storage);
 
     CmdParams params;
     ErrorLogEntryList errors;
@@ -31,14 +41,14 @@ TEST_CASE("read_cmdline_parameters: minimal valid input fills params and no erro
     REQUIRE(ok == true);
     REQUIRE(errors.empty());
     REQUIRE(params.pattern == "hello");
-    REQUIRE(params.root_dir == "/tmp");
+    REQUIRE(params.root_dir == root_dir);
     REQUIRE(params.threads_count >= 1);
 }
 
 TEST_CASE("read_cmdline_parameters: missing pattern produces cli_invalid_argument")
 {
     std::vector<std::string> arg_storage;
-    auto argv = make_argv({"cpp-grep", "--dir", "/tmp"}, arg_storage);
+    auto argv = make_argv({"cpp-grep", "--dir", valid_root_dir()}, arg_storage);
 
     CmdParams params;
     ErrorLogEntryList errors;
@@ -81,7 +91,7 @@ TEST_CASE("read_cmdline_parameters: missing dir produces cli_invalid_argument (o
 TEST_CASE("read_cmdline_parameters: invalid threads count (zero) -> cli_invalid_argument")
 {
     std::vector<std::string> arg_storage;
-    auto argv = make_argv({"cpp-grep", "--pattern", "hello", "--dir", "/tmp", "--threads", "0"}, arg_storage);
+    auto argv = make_argv({"cpp-grep", "--pattern", "hello", "--dir", valid_root_dir(), "--threads", "0"}, arg_storage);
 
     CmdParams params;
     ErrorLogEntryList errors;
@@ -96,7 +106,7 @@ TEST_CASE("read_cmdline_parameters: invalid threads count (zero) -> cli_invalid_
 TEST_CASE("read_cmdline_parameters: valid threads count parsed")
 {
     std::vector<std::string> arg_storage;
-    auto argv = make_argv({"cpp-grep", "--pattern", "hello", "--dir", "/tmp", "--threads", "8"}, arg_storage);
+    auto argv = make_argv({"cpp-grep", "--pattern", "hello", "--dir", valid_root_dir(), "--threads", "8"}, arg_storage);
 
     CmdParams params;
     ErrorLogEntryList errors;
@@ -111,8 +121,9 @@ TEST_CASE("read_cmdline_parameters: valid threads count parsed")
 TEST_CASE("read_cmdline_parameters: result and log file parsed")
 {
     std::vector<std::string> arg_storage;
+    const std::string root_dir = valid_root_dir();
     auto argv = make_argv(
-        {"cpp-grep", "--pattern", "hello", "--dir", "/tmp", "--result-file", "out.txt", "--log-file", "log.txt"},
+        {"cpp-grep", "--pattern", "hello", "--dir", root_dir, "--result-file", "out.txt", "--log-file", "log.txt"},
         arg_storage);
 
     CmdParams params;
@@ -129,7 +140,7 @@ TEST_CASE("read_cmdline_parameters: result and log file parsed")
 TEST_CASE("read_cmdline_parameters: unknown flag -> cli_invalid_argument")
 {
     std::vector<std::string> arg_storage;
-    auto argv = make_argv({"cpp-grep", "--pattern", "hello", "--dir", "/tmp", "--unknown-flag"}, arg_storage);
+    auto argv = make_argv({"cpp-grep", "--pattern", "hello", "--dir", valid_root_dir(), "--unknown-flag"}, arg_storage);
 
     CmdParams params;
     ErrorLogEntryList errors;
@@ -144,7 +155,7 @@ TEST_CASE("read_cmdline_parameters: unknown flag -> cli_invalid_argument")
 TEST_CASE("read_cmdline_parameters: empty pattern -> cli_invalid_argument")
 {
     std::vector<std::string> arg_storage;
-    auto argv = make_argv({"cpp-grep", "--pattern", "", "--dir", "/tmp"}, arg_storage);
+    auto argv = make_argv({"cpp-grep", "--pattern", "", "--dir", valid_root_dir()}, arg_storage);
 
     CmdParams params;
     ErrorLogEntryList errors;
@@ -158,14 +169,41 @@ TEST_CASE("read_cmdline_parameters: empty pattern -> cli_invalid_argument")
 
 TEST_CASE("read_cmdline_parameters: non-existing directory -> cli_invalid_argument")
 {
+    const fs::path missing_dir = fs::temp_directory_path() / "cpp_grep_missing_dir_hopefully_12345";
+    std::error_code cleanup_error;
+    fs::remove_all(missing_dir, cleanup_error);
+
     std::vector<std::string> arg_storage;
-    auto argv = make_argv({"cpp-grep", "--pattern", "hello", "--dir", "/this/path/does/not/exist_hopefully_12345"},
-                          arg_storage);
+    auto argv = make_argv({"cpp-grep", "--pattern", "hello", "--dir", missing_dir.string()}, arg_storage);
 
     CmdParams params;
     ErrorLogEntryList errors;
 
     bool ok = read_cmdline_parameters((int)argv.size(), (char**)argv.data(), params, errors);
+
+    REQUIRE(ok == false);
+    REQUIRE(errors.size() == 1);
+    REQUIRE(errors[0].code == scan_err::cli_invalid_argument);
+}
+
+TEST_CASE("read_cmdline_parameters: dir path must be a directory")
+{
+    const fs::path file_path = fs::temp_directory_path() / "cpp_grep_cli_dir_is_file.txt";
+    {
+        std::ofstream out(file_path);
+        out << "not a directory";
+    }
+
+    std::vector<std::string> arg_storage;
+    auto argv = make_argv({"cpp-grep", "--pattern", "hello", "--dir", file_path.string()}, arg_storage);
+
+    CmdParams params;
+    ErrorLogEntryList errors;
+
+    bool ok = read_cmdline_parameters((int)argv.size(), (char**)argv.data(), params, errors);
+
+    std::error_code cleanup_error;
+    fs::remove(file_path, cleanup_error);
 
     REQUIRE(ok == false);
     REQUIRE(errors.size() == 1);
