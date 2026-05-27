@@ -19,16 +19,18 @@ cache:
       - build/_deps/
     policy: pull-push
 
-  - key: "ccache-${CI_PROJECT_ID}"
+  - key: "ccache-gcc14-${CI_PROJECT_ID}"
     paths:
       - .ccache/
     policy: pull-push
 
 default:
-  image: gcc:11
+  image: ubuntu:24.04
   before_script:
     - apt-get update -y
-    - apt-get install -y --no-install-recommends --fix-missing ca-certificates cmake git ccache ninja-build 
+    - apt-get install -y --no-install-recommends --fix-missing ca-certificates cmake git ccache ninja-build gcc-14 g++-14
+    - export CC=gcc-14
+    - export CXX=g++-14
     - ccache -M 1G
 
 # -----------------------
@@ -81,14 +83,14 @@ test:
 # -----------------------
 clang-tidy:
   stage: tidy
-  image: ubuntu:22.04
+  image: ubuntu:24.04
   before_script:
     - apt-get update -y
-    - apt-get install -y --no-install-recommends --fix-missing ca-certificates clang-tidy
+    - apt-get install -y --no-install-recommends --fix-missing ca-certificates clang-tidy-18 ccache gcc-14 g++-14
   needs:
     - build
   script:
-    - clang-tidy --quiet -p build $(find src -name '*.cpp') --system-headers=false --header-filter='^(src|include)/'
+    - clang-tidy-18 --quiet -p build $(find src -name '*.cpp') --system-headers=false --header-filter='^(src|include)/'
   allow_failure: true
 
 # -----------------------
@@ -96,14 +98,14 @@ clang-tidy:
 # -----------------------
 asan:
   stage: asan
-  image: ubuntu:22.04
+  image: ubuntu:24.04
   before_script:
     - apt-get update -y
-    - apt-get install -y --no-install-recommends --fix-missing ca-certificates cmake clang ninja-build git
+    - apt-get install -y --no-install-recommends --fix-missing ca-certificates cmake clang-18 libclang-rt-18-dev ninja-build git
     - rm -rf build
   script:
-    - export CC=clang
-    - export CXX=clang++
+    - export CC=clang-18
+    - export CXX=clang++-18
     - cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DENABLE_SANITIZERS=ON -DSANITIZER=asan
     - cmake --build build -j$(nproc)
     - cd build
@@ -116,19 +118,32 @@ asan:
 # -----------------------
 tsan:
   stage: tsan
-  image: ubuntu:22.04
+  image: ubuntu:24.04
   allow_failure: true
   before_script:
     - apt-get update -y
-    - apt-get install -y --no-install-recommends --fix-missing ca-certificates cmake clang ninja-build git
+    - apt-get install -y --no-install-recommends --fix-missing ca-certificates cmake clang-18 libclang-rt-18-dev ninja-build git
     - rm -rf build
   script:
-    - export CC=clang
-    - export CXX=clang++
+    - export CC=clang-18
+    - export CXX=clang++-18
     - cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DENABLE_SANITIZERS=ON -DSANITIZER=tsan
     - cmake --build build -j$(nproc)
     - cd build
     - export TSAN_OPTIONS=halt_on_error=1:verbosity=1
+    - |
+      set +e
+      ./cpp-grep --help > tsan-smoke.log 2>&1
+      smoke_exit=$?
+      set -e
+      if [ "$smoke_exit" -ne 0 ]; then
+        cat tsan-smoke.log
+        if grep -q "FATAL: ThreadSanitizer: unexpected memory mapping" tsan-smoke.log; then
+          echo "ThreadSanitizer runtime is not compatible with this GitLab runner; skipping optional TSAN job."
+          exit 0
+        fi
+        exit "$smoke_exit"
+      fi
     - ctest --output-on-failure
 
 # -----------------------
@@ -138,17 +153,19 @@ coverage:
   stage: coverage
   before_script:
     - apt-get update -y
-    - apt-get install -y --no-install-recommends --fix-missing ca-certificates cmake lcov git ninja-build build-essential
+    - apt-get install -y --no-install-recommends --fix-missing ca-certificates cmake lcov git ninja-build gcc-14 g++-14
     - rm -rf build
   script:
-    - cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="--coverage" -DCMAKE_EXE_LINKER_FLAGS="--coverage"
+    - export CC=gcc-14
+    - export CXX=g++-14
+    - cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="--coverage -fprofile-update=atomic" -DCMAKE_CXX_FLAGS="--coverage -fprofile-update=atomic" -DCMAKE_EXE_LINKER_FLAGS="--coverage"
     - cmake --build build -j$(nproc)
     - cd build
     - ctest --output-on-failure
-    - lcov --capture --directory . --output-file coverage_full.info
+    - lcov --capture --directory CMakeFiles/cppgrep_lib.dir --directory CMakeFiles/cpp-grep.dir --gcov-tool gcov-14 --ignore-errors mismatch,negative,gcov,source,unused --output-file coverage_full.info
     - PROJECT_ROOT=$(realpath ..)
-    - lcov --extract coverage_full.info "$PROJECT_ROOT/src/*" "$PROJECT_ROOT/include/*" --output-file coverage_filtered.info
-    - lcov --list coverage_filtered.info
+    - lcov --extract coverage_full.info "$PROJECT_ROOT/src/*" "$PROJECT_ROOT/include/*" --ignore-errors mismatch,negative,gcov,source,unused --output-file coverage_filtered.info
+    - lcov --summary coverage_filtered.info
     - cp coverage_filtered.info coverage.info
   artifacts:
     paths:
