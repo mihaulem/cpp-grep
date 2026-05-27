@@ -75,7 +75,7 @@ struct FsScanResult
 struct ProcessFileResult
 {
     std::size_t total_matches{0};
-    std::optional<FileMatches> matched_lines;
+    FileMatches matched_lines;
     std::optional<ErrorLogEntry> error;
 };
 

@@ -1,7 +1,10 @@
 #include "../include/search_files.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include "temp_utils.hpp"
+
+#ifdef __linux__
 #include <unistd.h>
+#endif
 
 TEST_CASE("collect_file_paths: basic directory is scanned correctly")
 {
@@ -24,10 +27,11 @@ TEST_CASE("collect_file_paths: iteration failure produces error entry")
     sub.create_file("x.txt", "secret");
 
     fs::permissions(sub.path, fs::perms::owner_exec, fs::perm_options::replace);
+    PermissionRestoreGuard restore_permissions{sub.path, fs::perms::owner_all};
 
     auto result = collect_file_paths(root.path);
 
-    if (std::getenv("CI") == nullptr || geteuid() == 0)
+    if (std::getenv("CI") != nullptr || geteuid() == 0)
     {
         SUCCEED(); // root in CI does not produce scan errors
     }

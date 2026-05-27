@@ -117,7 +117,7 @@ ProcessFileResult process_file(const std::filesystem::path& file_path, const std
     if (error_code)
     {
         return {.total_matches = 0,
-                .matched_lines = std::nullopt, 
+                .matched_lines = {},
                 .error = ErrorLogEntry{scan_err::file_status_failure,
                                             "Failed to stat: " + file_path.string() + " : " + error_code.message()}};
     }
@@ -127,7 +127,7 @@ ProcessFileResult process_file(const std::filesystem::path& file_path, const std
     if (!file.is_open())
     {
         return {.total_matches = 0, 
-                .matched_lines = std::nullopt, 
+                .matched_lines = {},
                 .error=ErrorLogEntry{scan_err::file_open_failure, "Cannot open file: " + file_path.string()}};
     }
 
@@ -145,15 +145,15 @@ ProcessFileResult process_file(const std::filesystem::path& file_path, const std
         if (pattern.empty()) 
         {
             matched_pattern_lines.emplace_back(line_number, line);
-            total_matches += 1;
-            line_number++;
+            ++total_matches;
+            ++line_number;
             continue;
         }
 
         std::size_t pos = line.find(pattern);
         if (pos == std::string::npos)
         {
-            line_number++;
+            ++line_number;
             continue;
         }
 
@@ -161,11 +161,11 @@ ProcessFileResult process_file(const std::filesystem::path& file_path, const std
 
         while (pos != std::string::npos) 
         {
-            total_matches++;
+            ++total_matches;
             pos = line.find(pattern, pos + pat_len); // non-overlapping
         }
 
-        line_number++;
+        ++line_number;
     }
 
     return {.total_matches = total_matches, .matched_lines = std::move(matched_pattern_lines), .error=std::nullopt};
@@ -197,11 +197,10 @@ static void worker_atomic(std::atomic_size_t& index, const FilePaths& files, con
         if (result.error)
         {
             // add error, do not add results, do not increment counters
-            local_errors.push_back(std::move(result.error.value()));
+            local_errors.push_back(std::move(*result.error));
             continue;
         }
 
-        FileMatches& matches = result.matched_lines.value();
         std::string file_name = files[file_index].string();
         const size_t match_count = result.total_matches;
 
@@ -209,7 +208,7 @@ static void worker_atomic(std::atomic_size_t& index, const FilePaths& files, con
         {
             patterns_count.fetch_add(match_count, std::memory_order_relaxed);
             matched_files.fetch_add(1, std::memory_order_relaxed);
-            local_results.emplace_back(file_name, std::move(matches));
+            local_results.emplace_back(file_name, std::move(result.matched_lines));
         }
         local_logs.emplace_back(match_count, std::move(file_name));
     }

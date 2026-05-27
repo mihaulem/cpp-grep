@@ -223,6 +223,7 @@ TEST_CASE("process_files_with_thread_pool: unreadable file produces error and is
 
 #ifdef __linux__
     fs::permissions(f_bad, fs::perms::none, fs::perm_options::replace);
+    PermissionRestoreGuard restore_permissions{f_bad, fs::perms::owner_all};
 #endif
 
     FilePaths files{f_good, f_bad};
@@ -254,10 +255,6 @@ TEST_CASE("process_files_with_thread_pool: unreadable file produces error and is
     REQUIRE(run.matched_patterns >= 1);
 #endif
 
-#ifdef __linux__
-    // Restore permissions for cleanup
-    fs::permissions(f_bad, fs::perms::owner_all, fs::perm_options::replace);
-#endif
 }
 
 TEST_CASE("process_files_with_thread_pool: stress test with many files")

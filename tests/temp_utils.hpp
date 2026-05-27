@@ -1,7 +1,11 @@
 #pragma once
+#include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace fs = std::filesystem;
 
@@ -10,29 +14,57 @@ struct TempDir
 {
     std::filesystem::path path;
 
-    TempDir(const std::string& dirname)
+private:
+    struct ExistingPathTag
     {
-        path = std::filesystem::temp_directory_path() / dirname;
-        std::filesystem::create_directory(path);
+    };
+
+    TempDir(std::filesystem::path existing_path, ExistingPathTag) : path(std::move(existing_path)) {}
+
+    static auto make_unique_path(const std::string& prefix) -> std::filesystem::path
+    {
+        static std::atomic_uint64_t counter{0};
+
+        const auto suffix = std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "-" +
+                            std::to_string(counter.fetch_add(1, std::memory_order_relaxed));
+        return std::filesystem::temp_directory_path() / (prefix + "-" + suffix);
+    }
+
+    static void create_directory_or_throw(const std::filesystem::path& dir_path)
+    {
+        std::error_code err_code;
+        if (!std::filesystem::create_directory(dir_path, err_code))
+        {
+            const auto error_message = err_code ? err_code.message() : "path already exists";
+            throw std::runtime_error("Failed to create temp directory: " + dir_path.string() + " : " + error_message);
+        }
+    }
+
+public:
+    explicit TempDir(const std::string& dirname) : path(make_unique_path(dirname))
+    {
+        create_directory_or_throw(path);
     }
 
     ~TempDir()
     {
-        try
-        {
-            std::filesystem::remove_all(path);
-        }
-        catch (...)
-        {
-            // ignore
-        }
+        std::error_code err_code;
+        if (!path.empty()) { std::filesystem::remove_all(path, err_code); }
     }
 
     TempDir(const TempDir&) = delete;
     TempDir& operator=(const TempDir&) = delete;
-    TempDir(TempDir&&) = default;
-    TempDir& operator=(TempDir&&) = default;
-
+    TempDir(TempDir&& other) noexcept : path(std::exchange(other.path, {})) {}
+    auto operator=(TempDir&& other) noexcept -> TempDir&
+    {
+        if (this != &other)
+        {
+            std::error_code err_code;
+            if (!path.empty()) { std::filesystem::remove_all(path, err_code); }
+            path = std::exchange(other.path, {});
+        }
+        return *this;
+    }
 
     // NOLINT(bugprone-easily-swappable-parameters)
     std::string create_file(const std::string& name, const std::string& content) const
@@ -46,9 +78,49 @@ struct TempDir
     TempDir create_subdir(const std::string& name) const
     {
         fs::path new_path = path / name;
-        fs::create_directory(new_path);
+        create_directory_or_throw(new_path);
 
-        return TempDir(new_path);
+        return TempDir(std::move(new_path), ExistingPathTag{});
+    }
+};
+
+struct PermissionRestoreGuard
+{
+    fs::path path;
+    fs::perms perms;
+
+    PermissionRestoreGuard(fs::path restore_path, fs::perms restore_perms)
+        : path(std::move(restore_path)), perms(restore_perms)
+    {
+    }
+
+    PermissionRestoreGuard(const PermissionRestoreGuard&) = delete;
+    auto operator=(const PermissionRestoreGuard&) -> PermissionRestoreGuard& = delete;
+    PermissionRestoreGuard(PermissionRestoreGuard&& other) noexcept
+        : path(std::exchange(other.path, {})), perms(other.perms)
+    {
+    }
+    auto operator=(PermissionRestoreGuard&& other) noexcept -> PermissionRestoreGuard&
+    {
+        if (this != &other)
+        {
+            restore();
+            path = std::exchange(other.path, {});
+            perms = other.perms;
+        }
+        return *this;
+    }
+
+    ~PermissionRestoreGuard()
+    {
+        restore();
+    }
+
+private:
+    void restore()
+    {
+        std::error_code err_code;
+        if (!path.empty()) { fs::permissions(path, perms, fs::perm_options::replace, err_code); }
     }
 };
 
@@ -66,13 +138,22 @@ struct TempFile
     ~TempFile()
     {
         std::error_code err_code;
-        std::filesystem::remove(path, err_code);
+        if (!path.empty()) { std::filesystem::remove(path, err_code); }
     }
 
     TempFile(const TempFile&) = delete;
     TempFile& operator=(const TempFile&) = delete;
-    TempFile(TempFile&&) = default;
-    TempFile& operator=(TempFile&&) = default;
+    TempFile(TempFile&& other) noexcept : path(std::exchange(other.path, {})) {}
+    auto operator=(TempFile&& other) noexcept -> TempFile&
+    {
+        if (this != &other)
+        {
+            std::error_code err_code;
+            if (!path.empty()) { std::filesystem::remove(path, err_code); }
+            path = std::exchange(other.path, {});
+        }
+        return *this;
+    }
 
     void write(const std::string& content) const
     {

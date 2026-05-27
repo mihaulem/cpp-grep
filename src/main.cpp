@@ -42,10 +42,14 @@ auto main(int argc, char* argv[]) -> int
     process_files_with_thread_pool(fs_scan.files, search_result, params.pattern, params.threads_count);
 
     // Output results
-    bool result_written =
-        write_file(params.result_file, [&](auto& out) { write_data_to_result_file(out, search_result.results); });
-    bool log_written =
-        write_file(params.log_file, [&](auto& out) { write_data_to_log_file(out, fs_scan.scan_errors, search_result); });
+    bool result_written = write_file(params.result_file, [&](std::ofstream& out) {
+        write_data_to_result_file(out, search_result.results);
+    });
+
+    bool log_written = write_file(params.log_file, [&](std::ofstream& out) {
+        write_data_to_log_file(out, fs_scan.scan_errors, search_result);
+    });
+
     if (!result_written || !log_written) { return EXIT_FAILURE; }
 
     ProgramSummary summary{.searched_files = fs_scan.files.size(),

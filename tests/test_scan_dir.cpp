@@ -127,6 +127,7 @@ TEST_CASE("scan_dir: unreadable root directory produces an error (Linux only)")
 
 #ifdef __linux__
     fs::permissions(sub.path, fs::perms::none, fs::perm_options::replace);
+    PermissionRestoreGuard restore_permissions{sub.path, fs::perms::owner_all};
 #endif
 
     FsScanResult out;
@@ -149,9 +150,6 @@ TEST_CASE("scan_dir: unreadable root directory produces an error (Linux only)")
     REQUIRE(out.files.size() >= 0);
 #endif
 
-#ifdef __linux__
-    fs::permissions(sub.path, fs::perms::owner_all, fs::perm_options::replace);
-#endif
 }
 
 TEST_CASE("scan_dir: root ok but nested directory without permissions is skipped (Linux only)")
@@ -166,6 +164,7 @@ TEST_CASE("scan_dir: root ok but nested directory without permissions is skipped
 
 #ifdef __linux__
     fs::permissions(protected_dir.path, fs::perms::none, fs::perm_options::replace);
+    PermissionRestoreGuard restore_permissions{protected_dir.path, fs::perms::owner_all};
 #endif
 
     FsScanResult out;
@@ -199,10 +198,6 @@ TEST_CASE("scan_dir: root ok but nested directory without permissions is skipped
     REQUIRE(out.files.size() >= 2);
 #endif
 
-#ifdef __linux__
-    // Restore permissions
-    fs::permissions(protected_dir.path, fs::perms::owner_all, fs::perm_options::replace);
-#endif
 }
 
 TEST_CASE("scan_dir: iteration_failure when nested dir is listed but unreadable")
@@ -215,6 +210,7 @@ TEST_CASE("scan_dir: iteration_failure when nested dir is listed but unreadable"
 
     // deny read but allow execute → metadata OK, listing fails
     fs::permissions(sub.path, fs::perms::owner_exec, fs::perm_options::replace);
+    PermissionRestoreGuard restore_permissions{sub.path, fs::perms::owner_all};
 
     FsScanResult out;
     std::error_code err_code;
@@ -246,10 +242,6 @@ TEST_CASE("scan_dir: iteration_failure when nested dir is listed but unreadable"
 
         REQUIRE(err_code.value() == 0);
     }
-
-    // restore permissions
-    fs::permissions(sub.path, fs::perms::owner_all, fs::perm_options::replace);
-
 #endif
 }
 
