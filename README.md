@@ -83,6 +83,9 @@ cpp-grep [OPTIONS]
 - `-t, --threads <n>` — number of worker threads (default: 4)
 - `-r, --result-file <file>` — output file for matches (default: `grep.txt`)
 - `-l, --log-file <file>` — detailed diagnostic log (default: `grep.log`)
+- `--no-output` — skip result/log file writes, useful for benchmarks
+- `--no-result` — skip result file writes
+- `--no-log` — skip diagnostic log writes
 - `-h, --help` — show help message
 
 ### Examples
@@ -153,25 +156,21 @@ ctest --output-on-failure
 
 Benchmarks are scripted in `benchmark/scripts`, with data generated into
 `benchmark/data` and raw results stored in `benchmark/results/raw_results.csv`.
-Plots are generated into `benchmark/plots` (see `benchmark/README.md` for the
-exact commands).
+Plots are generated into `benchmark/plots` as SVG files (see
+`benchmark/README.md` for commands and config details).
 
-Metrics per scenario:
-- **Time vs Threads** (median with 25–75% band; log‑Y used when variance spans >1 order)
-- **Speedup vs Threads** (S(n)=T1/Tn) with ideal scaling line and Amdahl fit
-- **Efficiency vs Threads** (E=S/n)
+Benchmark model:
+- Two suites: `regime_based` and `normalized`
+- Three modes: `search-only`, `result-only`, `full-cli`
+- One unified CSV covering suite/scenario/mode/thread/iteration
+- Mixed randomized measured plan to reduce drift between scenarios and modes
 
-You can inspect plots without embedding them all; the combined overview is:
-`benchmark/plots/speedup_all_scenarios.png`.
+Plot set:
+- `time_by_mode_<scenario>.svg`
+- `time_by_scenario_<mode>.svg`
+- `speedup_overview.svg`
 
-### Results (current dataset)
-
-Based on `benchmark/results/raw_results.csv`:
-- **Small**: ~2.0× speedup at 16 threads, efficiency ~0.13 — overhead dominates.
-- **Medium**: ~6.0× speedup at 16 threads, efficiency ~0.38 — gains flatten after ~8 threads.
-- **Large**: ~5.8× speedup at 16 threads, efficiency ~0.36 — best scaling among scenarios, still diminishing returns.
-
-These results align with the plots in `benchmark/plots`.
+The measured metric is end-to-end elapsed time per CLI invocation.
 
 ---
 

@@ -20,6 +20,9 @@ void print_help()
     -t,         --threads <n>            Number of worker threads (default: 4).
     -r,         --result-file <file>     Path to output results file (default: grep.txt).
     -l,         --log-file <file>        Path to log file with scan/report info (default: grep.log).
+                --no-output              Do not write result/log files; useful for benchmarks.
+                --no-result              Do not write result file.
+                --no-log                 Do not write log file.
     -h,         --help                   Print this help message and exit.
 
     Examples:
@@ -43,7 +46,9 @@ bool read_cmdline_parameters(int argc, char* argv[], CmdParams& params, ErrorLog
         "d,dir", "Directory to search in", cxxopts::value<std::string>()->default_value(fs::current_path().string()))(
         "l,log-file", "Log file name", cxxopts::value<std::string>()->default_value("grep.log"))(
         "r,result-file", "Result file name", cxxopts::value<std::string>()->default_value("grep.txt"))(
-        "t,threads", "Threads count", cxxopts::value<size_t>()->default_value("4"))("h,help", "Show help");
+        "t,threads", "Threads count", cxxopts::value<size_t>()->default_value("4"))(
+        "no-output", "Do not write result/log files")(
+        "no-result", "Do not write result file")("no-log", "Do not write log file")("h,help", "Show help");
 
     options.parse_positional({"pattern"});
 
@@ -76,6 +81,8 @@ bool read_cmdline_parameters(int argc, char* argv[], CmdParams& params, ErrorLog
     params.log_file = result["log-file"].as<std::string>();
     params.result_file = result["result-file"].as<std::string>();
     params.threads_count = result["threads"].as<size_t>();
+    params.result_output_enabled = !result.contains("no-output") && !result.contains("no-result");
+    params.log_output_enabled = !result.contains("no-output") && !result.contains("no-log");
 
     if (params.pattern.empty())
     {

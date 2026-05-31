@@ -1,27 +1,51 @@
 {
   "needle": "__CPP_GREP_NEEDLE__",
   "seed": 42,
-  "scenarios": {
-    "small": {
-      "files": 10000,
-      "min_size": 5120,
-      "max_size": 15360,
-      "line_length": 80,
-      "needles_per_file": 1
+  "suites": {
+    "regime_based": {
+      "type": "regime_based",
+      "scenarios": {
+        "small_files": {
+          "files": 10000,
+          "min_size": 5120,
+          "max_size": 15360,
+          "line_length": 80,
+          "needles_per_file": 1
+        },
+        "medium_files": {
+          "files": 1000,
+          "min_size": 102400,
+          "max_size": 5242880,
+          "line_length": 160,
+          "needles_per_file": 10
+        },
+        "large_files": {
+          "files": 100,
+          "min_size": 10485760,
+          "max_size": 104857600,
+          "line_length": 320,
+          "needles_per_file": 100
+        }
+      }
     },
-    "medium": {
-      "files": 1000,
-      "min_size": 102400,
-      "max_size": 5242880,
-      "line_length": 160,
-      "needles_per_file": 10
-    },
-    "large": {
-      "files": 100,
-      "min_size": 10485760,
-      "max_size": 104857600,
-      "line_length": 320,
-      "needles_per_file": 100
+    "normalized": {
+      "type": "normalized",
+      "total_size_bytes": 134217728,
+      "total_matches": 10000,
+      "scenarios": {
+        "small_files": {
+          "files": 10000,
+          "line_length": 80
+        },
+        "medium_files": {
+          "files": 1000,
+          "line_length": 160
+        },
+        "large_files": {
+          "files": 100,
+          "line_length": 320
+        }
+      }
     }
   }
 }

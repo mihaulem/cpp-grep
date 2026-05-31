@@ -41,24 +41,31 @@ auto main(int argc, char* argv[]) -> int
 
     process_files_with_thread_pool(fs_scan.files, search_result, params.pattern, params.threads_count);
 
-    // Output results
-    bool result_written = write_file(params.result_file, [&](std::ofstream& out) {
-        write_data_to_result_file(out, search_result.results);
-    });
+    if (params.result_output_enabled)
+    {
+        bool result_written = write_file(params.result_file, [&](std::ofstream& out) {
+            write_data_to_result_file(out, search_result.results);
+        });
 
-    bool log_written = write_file(params.log_file, [&](std::ofstream& out) {
-        write_data_to_log_file(out, fs_scan.scan_errors, search_result);
-    });
+        if (!result_written) { return EXIT_FAILURE; }
+    }
 
-    if (!result_written || !log_written) { return EXIT_FAILURE; }
+    if (params.log_output_enabled)
+    {
+        bool log_written = write_file(params.log_file, [&](std::ofstream& out) {
+            write_data_to_log_file(out, fs_scan.scan_errors, search_result);
+        });
+
+        if (!log_written) { return EXIT_FAILURE; }
+    }
 
     ProgramSummary summary{.searched_files = fs_scan.files.size(),
                            .matched_files = search_result.matched_files,
                            .matched_patterns = search_result.matched_patterns,
                            .elapsed_ms = get_elapsed_time(timer_start, Clock::now()),
                            .used_threads = params.threads_count,
-                           .result_file = params.result_file,
-                           .log_file = params.log_file};
+                           .result_file = params.result_output_enabled ? params.result_file : "disabled",
+                           .log_file = params.log_output_enabled ? params.log_file : "disabled"};
 
     print_output_to_cmd(summary);
 

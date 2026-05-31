@@ -19,6 +19,8 @@ struct CmdParams
     std::string log_file;
     size_t threads_count = std::max(1u, std::thread::hardware_concurrency());
     bool help_requested = false;
+    bool result_output_enabled = true;
+    bool log_output_enabled = true;
 };
 
 struct ProgramSummary

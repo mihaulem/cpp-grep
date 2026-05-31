@@ -137,6 +137,54 @@ TEST_CASE("read_cmdline_parameters: result and log file parsed")
     REQUIRE(params.log_file == "log.txt");
 }
 
+TEST_CASE("read_cmdline_parameters: no-output disables result and log writes")
+{
+    std::vector<std::string> arg_storage;
+    auto argv = make_argv({"cpp-grep", "--pattern", "hello", "--dir", valid_root_dir(), "--no-output"}, arg_storage);
+
+    CmdParams params;
+    ErrorLogEntryList errors;
+
+    bool ok = read_cmdline_parameters((int)argv.size(), (char**)argv.data(), params, errors);
+
+    REQUIRE(ok == true);
+    REQUIRE(errors.empty());
+    REQUIRE(params.result_output_enabled == false);
+    REQUIRE(params.log_output_enabled == false);
+}
+
+TEST_CASE("read_cmdline_parameters: no-log keeps result output enabled")
+{
+    std::vector<std::string> arg_storage;
+    auto argv = make_argv({"cpp-grep", "--pattern", "hello", "--dir", valid_root_dir(), "--no-log"}, arg_storage);
+
+    CmdParams params;
+    ErrorLogEntryList errors;
+
+    bool ok = read_cmdline_parameters((int)argv.size(), (char**)argv.data(), params, errors);
+
+    REQUIRE(ok == true);
+    REQUIRE(errors.empty());
+    REQUIRE(params.result_output_enabled == true);
+    REQUIRE(params.log_output_enabled == false);
+}
+
+TEST_CASE("read_cmdline_parameters: no-result keeps log output enabled")
+{
+    std::vector<std::string> arg_storage;
+    auto argv = make_argv({"cpp-grep", "--pattern", "hello", "--dir", valid_root_dir(), "--no-result"}, arg_storage);
+
+    CmdParams params;
+    ErrorLogEntryList errors;
+
+    bool ok = read_cmdline_parameters((int)argv.size(), (char**)argv.data(), params, errors);
+
+    REQUIRE(ok == true);
+    REQUIRE(errors.empty());
+    REQUIRE(params.result_output_enabled == false);
+    REQUIRE(params.log_output_enabled == true);
+}
+
 TEST_CASE("read_cmdline_parameters: unknown flag -> cli_invalid_argument")
 {
     std::vector<std::string> arg_storage;

@@ -1,120 +1,342 @@
+import argparse
 import csv
-import sys
+import os
+import random
+import tempfile
 from pathlib import Path
 
-from common import (
-    load_json,
-    run_command,
-    parse_found_count,
-    ensure_dir,
-)
+from common import benchmark_root, default_data_root, ensure_dir, load_json, parse_found_count, run_command
 
-CPP_GREP_BIN =  Path(__file__).parent.parent.parent / "build" / "cpp-grep"
+REPO_ROOT = benchmark_root(__file__).parent
+CPP_GREP_BIN = REPO_ROOT / "build" / "release" / "cpp-grep"
+DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent.parent / "scenarios" / "default.json"
+DEFAULT_DATA_ROOT = default_data_root(__file__)
+RESULT_COLUMNS = [
+    "suite",
+    "scenario",
+    "mode",
+    "iteration",
+    "threads",
+    "files",
+    "expected_matches",
+    "found_matches",
+    "time_sec",
+]
 
 THREADS = [1, 2, 4, 8, 16]
 ITERATIONS = 100
-WARMUP_RUNS = 3   
+WARMUP_RUNS = 3
+BENCHMARK_MODES = ("search-only", "result-only", "full-cli")
 
 
-def main(config_path: Path) -> None:
-    cfg = load_json(config_path)
+def parse_threads(value: str) -> list[int]:
+    threads = [int(item.strip()) for item in value.split(",") if item.strip()]
+    if not threads:
+        raise ValueError("threads list must not be empty")
+    if any(thread_count <= 0 for thread_count in threads):
+        raise ValueError("thread counts must be >= 1")
+    return threads
 
-    data_dir = Path(__file__).parent.parent / "data"
-    expected_path = data_dir / "expected.json"
-    if not expected_path.exists():
-        raise FileNotFoundError(
-            f"Expected data not found: {expected_path}. "
-            "Run generate_data.py first."
-        )
-    expected = load_json(expected_path)
 
-    bin_path = Path(CPP_GREP_BIN)
+def parse_modes(value: str) -> list[str]:
+    modes = [item.strip() for item in value.split(",") if item.strip()]
+    if not modes:
+        raise ValueError("modes list must not be empty")
+    unknown = [mode for mode in modes if mode not in BENCHMARK_MODES]
+    if unknown:
+        raise ValueError(f"unknown benchmark modes: {', '.join(unknown)}")
+    return modes
+
+
+def validate_benchmark_binary(bin_path: Path, allow_non_release: bool) -> None:
     if not bin_path.exists():
         raise FileNotFoundError(
-            f"cpp-grep binary not found at {CPP_GREP_BIN}. "
-            "Build the project first."
+            f"cpp-grep binary not found at {bin_path}. "
+            "Build a Release binary first or pass --binary."
+        )
+    if not os.access(bin_path, os.X_OK):
+        raise PermissionError(f"cpp-grep binary is not executable: {bin_path}")
+
+    cache_path = bin_path.parent / "CMakeCache.txt"
+    if allow_non_release or not cache_path.exists():
+        return
+
+    cache = cache_path.read_text(encoding="utf-8", errors="ignore")
+    if "--coverage" in cache:
+        raise RuntimeError(
+            f"{bin_path} was built with coverage instrumentation. "
+            "Use a clean Release build or pass --allow-non-release intentionally."
+        )
+    if "ENABLE_SANITIZERS:BOOL=ON" in cache:
+        raise RuntimeError(
+            f"{bin_path} was built with sanitizers enabled. "
+            "Use a clean Release build or pass --allow-non-release intentionally."
+        )
+    if "CMAKE_BUILD_TYPE:STRING=Release" not in cache:
+        raise RuntimeError(
+            f"{bin_path} does not look like a Release build. "
+            "Use build/release/cpp-grep, pass --binary, or pass --allow-non-release intentionally."
         )
 
-    results_dir = Path(__file__).parent.parent / "results"
-    ensure_dir(results_dir)
 
-    csv_path = results_dir / "raw_results.csv"
+def build_run_plan(
+    scenario_pairs: list[tuple[str, str]],
+    modes: list[str],
+    threads: list[int],
+    iterations: int,
+    shuffle: bool,
+    seed: int,
+) -> list[dict[str, int | str]]:
+    plan = [
+        {
+            "suite": suite_name,
+            "scenario": scenario_name,
+            "mode": mode,
+            "threads": thread_count,
+            "iteration": iteration,
+        }
+        for suite_name, scenario_name in scenario_pairs
+        for mode in modes
+        for thread_count in threads
+        for iteration in range(1, iterations + 1)
+    ]
+    if shuffle:
+        random.Random(seed).shuffle(plan)
+    return plan
 
-    with open(csv_path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
-        writer.writerow([
-            "scenario",
-            "iteration",
-            "threads",
-            "files",
-            "expected_matches",
-            "found_matches",
-            "time_sec",
-        ])
 
-        for scenario, sc in cfg["scenarios"].items():
-            scenario_dir = data_dir / scenario
-            files = list(scenario_dir.glob("*.txt"))
+def output_args_for_mode(mode: str, output_dir: Path, run_label: str) -> list[str]:
+    result_path = output_dir / f"{run_label}_grep.txt"
+    log_path = output_dir / f"{run_label}_grep.log"
 
-            expected_total = sum(
-                expected[scenario][str(p)] for p in files
-            )
+    if mode == "search-only":
+        return ["--no-output"]
+    if mode == "result-only":
+        return [
+            "--result-file",
+            str(result_path),
+            "--log-file",
+            str(log_path),
+            "--no-log",
+        ]
+    if mode == "full-cli":
+        return [
+            "--result-file",
+            str(result_path),
+            "--log-file",
+            str(log_path),
+        ]
+    raise ValueError(f"Unknown benchmark mode: {mode}")
 
-            print(f"\n=== Scenario: {scenario} ===")
 
-            for threads in THREADS:
-                # -------------------------
-                # WARM-UP (not measured)
-                # -------------------------
-                for _ in range(WARMUP_RUNS):
-                    run_command([
-                        str(bin_path),
-                        cfg["needle"],
-                        "--dir", str(scenario_dir),
-                        "--threads", str(threads),
-                    ])
+def collect_scenarios(config: dict) -> list[tuple[str, str]]:
+    return [
+        (suite_name, scenario_name)
+        for suite_name, suite_config in config["suites"].items()
+        for scenario_name in suite_config["scenarios"]
+    ]
 
-                # -------------------------
-                # MEASURED RUNS
-                # -------------------------
-                for iteration in range(1, ITERATIONS + 1):
-                    cmd = [
-                        str(bin_path),
-                        cfg["needle"],
-                        "--dir", str(scenario_dir),
-                        "--threads", str(threads),
-                    ]
 
-                    stdout, elapsed = run_command(cmd)
+def load_expected_manifest(config: dict, data_root: Path) -> dict:
+    expected = load_json(data_root / "expected.json")
+    if expected.get("needle") != config["needle"]:
+        raise ValueError("Config needle and expected manifest needle differ")
+    return expected
+
+
+def build_scenario_catalog(config: dict, expected: dict, data_root: Path) -> dict[tuple[str, str], dict]:
+    catalog: dict[tuple[str, str], dict] = {}
+
+    for suite_name, scenario_name in collect_scenarios(config):
+        scenario_dir = data_root / suite_name / scenario_name
+        # Scenario contents are immutable during one benchmark run, so cache
+        # directory metadata once instead of re-globbing on every iteration.
+        files = sorted(scenario_dir.glob("*.txt"))
+        if not files:
+            raise FileNotFoundError(f"No benchmark files found for scenario: {scenario_dir}")
+
+        catalog[(suite_name, scenario_name)] = {
+            "dir": scenario_dir,
+            "file_count": len(files),
+            "expected_matches": expected["suites"][suite_name][scenario_name]["summary"]["expected_matches"],
+        }
+
+    return catalog
+
+
+def build_command(
+    bin_path: Path,
+    needle: str,
+    scenario_dir: Path,
+    thread_count: int,
+    mode: str,
+    output_dir: Path,
+    run_label: str,
+) -> list[str]:
+    return [
+        str(bin_path),
+        needle,
+        "--dir",
+        str(scenario_dir),
+        "--threads",
+        str(thread_count),
+        *output_args_for_mode(mode, output_dir, run_label),
+    ]
+
+
+def main(
+    config_path: Path,
+    bin_path: Path,
+    threads: list[int],
+    iterations: int,
+    warmups: int,
+    shuffle_runs: bool,
+    allow_non_release: bool,
+    modes: list[str] | None = None,
+    data_root: Path | None = None,
+    results_path: Path | None = None,
+    env: dict[str, str] | None = None,
+) -> None:
+    config = load_json(config_path)
+    data_root = data_root or DEFAULT_DATA_ROOT
+    expected = load_expected_manifest(config, data_root)
+
+    bin_path = bin_path.resolve()
+    validate_benchmark_binary(bin_path, allow_non_release)
+
+    results_path = results_path or (Path(__file__).parent.parent / "results" / "raw_results.csv")
+    ensure_dir(results_path.parent)
+    modes = modes or list(BENCHMARK_MODES)
+    scenario_catalog = build_scenario_catalog(config, expected, data_root)
+
+    measured_plan = build_run_plan(
+        scenario_pairs=list(scenario_catalog),
+        modes=modes,
+        threads=threads,
+        iterations=iterations,
+        shuffle=shuffle_runs,
+        seed=config["seed"],
+    )
+    warmup_plan = build_run_plan(
+        scenario_pairs=list(scenario_catalog),
+        modes=modes,
+        threads=threads,
+        iterations=warmups,
+        shuffle=False,
+        seed=config["seed"],
+    )
+
+    with results_path.open("w", newline="", encoding="utf-8") as csv_file:
+        writer = csv.writer(csv_file)
+        writer.writerow(RESULT_COLUMNS)
+
+        with tempfile.TemporaryDirectory(prefix="cpp-grep-benchmarks-") as tmp:
+            output_root = Path(tmp)
+
+            def run_plan(plan: list[dict[str, int | str]], measured: bool) -> None:
+                for entry in plan:
+                    suite_name = str(entry["suite"])
+                    scenario_name = str(entry["scenario"])
+                    mode = str(entry["mode"])
+                    iteration = int(entry["iteration"])
+                    thread_count = int(entry["threads"])
+
+                    scenario_info = scenario_catalog[(suite_name, scenario_name)]
+                    scenario_dir = scenario_info["dir"]
+                    expected_total = scenario_info["expected_matches"]
+                    run_label = (
+                        f"{suite_name}_{scenario_name}_{mode}_t{thread_count}_i{iteration}"
+                    ).replace("/", "_")
+                    output_dir = output_root / suite_name / scenario_name
+                    ensure_dir(output_dir)
+
+                    cmd = build_command(
+                        bin_path,
+                        config["needle"],
+                        scenario_dir,
+                        thread_count,
+                        mode,
+                        output_dir,
+                        run_label,
+                    )
+
+                    stdout, elapsed = run_command(cmd, env=env)
                     found = parse_found_count(stdout)
 
                     if found != expected_total:
                         raise AssertionError(
-                            f"Mismatch for {scenario} @ {threads} threads "
-                            f"(expected {expected_total}, got {found})"
+                            f"Mismatch for {suite_name}/{scenario_name} @ {thread_count} threads "
+                            f"in mode {mode} (expected {expected_total}, got {found})"
                         )
 
-                    writer.writerow([
-                        scenario,
-                        iteration,
-                        threads,
-                        len(files),
-                        expected_total,
-                        found,
-                        f"{elapsed:.6f}",
-                    ])
+                    if measured:
+                        writer.writerow(
+                            [
+                                suite_name,
+                                scenario_name,
+                                mode,
+                                iteration,
+                                thread_count,
+                                scenario_info["file_count"],
+                                expected_total,
+                                found,
+                                f"{elapsed:.6f}",
+                            ]
+                        )
+                        print(
+                            f"[{suite_name}/{scenario_name}] mode={mode} "
+                            f"iter={iteration} threads={thread_count} time={elapsed:.3f}s"
+                        )
 
-                    print(
-                        f"[{scenario}] iter={iteration} "
-                        f"threads={threads} time={elapsed:.3f}s"
-                    )
+            run_plan(warmup_plan, measured=False)
+            run_plan(measured_plan, measured=True)
+
 
 if __name__ == "__main__":
-    default_config = Path(__file__).parent.parent / "scenarios/default.json"
-    if len(sys.argv) == 1:
-        main(default_config)
-    elif len(sys.argv) == 2:
-        main(Path(sys.argv[1]))
-    else:
-        print(f"Usage: generate_data.py <config.json> ({str(default_config)} by default)")
-        sys.exit(1)
+    parser = argparse.ArgumentParser(description="Run cpp-grep benchmarks.")
+    parser.add_argument("config", nargs="?", type=Path, default=DEFAULT_CONFIG_PATH)
+    parser.add_argument(
+        "--binary",
+        type=Path,
+        default=CPP_GREP_BIN,
+        help=f"cpp-grep binary path (default: {CPP_GREP_BIN})",
+    )
+    parser.add_argument(
+        "--threads",
+        default=",".join(str(item) for item in THREADS),
+        help="Comma-separated thread counts.",
+    )
+    parser.add_argument("--iterations", type=int, default=ITERATIONS)
+    parser.add_argument("--warmups", type=int, default=WARMUP_RUNS)
+    parser.add_argument(
+        "--ordered",
+        action="store_true",
+        help="Run the measured plan in grouped order instead of shuffled order.",
+    )
+    parser.add_argument(
+        "--modes",
+        default=",".join(BENCHMARK_MODES),
+        help="Comma-separated benchmark modes.",
+    )
+    parser.add_argument(
+        "--allow-non-release",
+        action="store_true",
+        help="Allow Debug, sanitizer, or coverage-instrumented binaries.",
+    )
+    args = parser.parse_args()
+
+    if args.iterations <= 0:
+        raise ValueError("--iterations must be >= 1")
+    if args.warmups < 0:
+        raise ValueError("--warmups must be >= 0")
+
+    main(
+        config_path=args.config,
+        bin_path=args.binary,
+        threads=parse_threads(args.threads),
+        iterations=args.iterations,
+        warmups=args.warmups,
+        shuffle_runs=not args.ordered,
+        allow_non_release=args.allow_non_release,
+        modes=parse_modes(args.modes),
+    )
