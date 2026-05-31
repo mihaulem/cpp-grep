@@ -29,6 +29,10 @@ struct ProgramSummary
     size_t matched_files;
     size_t matched_patterns;
     long long elapsed_ms;
+    long long scan_ms;
+    long long search_ms;
+    long long result_write_ms;
+    long long log_write_ms;
     size_t used_threads;
     std::string result_file;
     std::string log_file;
@@ -88,6 +92,7 @@ struct SearchRunResult
     ErrorLogEntryList file_read_errors;
     size_t matched_files{0};
     size_t matched_patterns{0};
+    size_t used_threads{0};
 };
 
 namespace scan_err

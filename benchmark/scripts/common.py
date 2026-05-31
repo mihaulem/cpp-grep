@@ -41,7 +41,32 @@ def run_command(cmd: list[str], env: dict[str, str] | None = None) -> tuple[str,
 
 
 def parse_found_count(output: str) -> int:
+    return parse_summary_output(output)["found_matches"]
+
+
+def parse_summary_output(output: str) -> dict[str, int]:
+    summary = {
+        "found_matches": None,
+        "scan_time_ms": None,
+        "search_time_ms": None,
+        "result_write_time_ms": None,
+        "log_write_time_ms": None,
+    }
+
     for line in output.splitlines():
         if line.startswith("Patterns count:"):
-            return int(line.split(":")[1].strip())
-    raise ValueError("Patterns count not found in output")
+            summary["found_matches"] = int(line.split(":", maxsplit=1)[1].strip())
+        elif line.startswith("Scan time:"):
+            summary["scan_time_ms"] = int(line.split(":", maxsplit=1)[1].split()[0])
+        elif line.startswith("Search time:"):
+            summary["search_time_ms"] = int(line.split(":", maxsplit=1)[1].split()[0])
+        elif line.startswith("Result write time:"):
+            summary["result_write_time_ms"] = int(line.split(":", maxsplit=1)[1].split()[0])
+        elif line.startswith("Log write time:"):
+            summary["log_write_time_ms"] = int(line.split(":", maxsplit=1)[1].split()[0])
+
+    missing = [key for key, value in summary.items() if value is None]
+    if missing:
+        raise ValueError(f"Missing summary fields in output: {', '.join(missing)}")
+
+    return summary

@@ -98,6 +98,9 @@ void print_output_to_cmd(const ProgramSummary& summary)
     std::cout << "Result file:        " << summary.result_file << "\n";
     std::cout << "Log file:           " << summary.log_file << "\n";
     std::cout << "Used threads:       " << summary.used_threads << "\n";
-    std::cout << "Elapsed time:       " << summary.elapsed_ms << " milliseconds"
-              << "\n";
+    std::cout << "Elapsed time:       " << summary.elapsed_ms << " ms"<< "\n";
+    std::cout << "Scan time:          " << summary.scan_ms << " ms"<< "\n";
+    std::cout << "Search time:        " << summary.search_ms << " ms"<< "\n";
+    std::cout << "Result write time:  " << summary.result_write_ms << " ms"<< "\n";
+    std::cout << "Log write time:     " << summary.log_write_ms << " ms"<< "\n";
 }

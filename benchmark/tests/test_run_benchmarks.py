@@ -94,6 +94,10 @@ class RunBenchmarksTests(unittest.TestCase):
                     "    log_path = Path(args[args.index('--log-file') + 1])",
                     "    log_path.write_text('log\\n', encoding='utf-8')",
                     "print('Patterns count:     0')",
+                    "print('Scan time:          1 milliseconds')",
+                    "print('Search time:        2 milliseconds')",
+                    "print('Result write time:  3 milliseconds')",
+                    "print('Log write time:     4 milliseconds')",
                 ]
             ),
             encoding="utf-8",
@@ -168,8 +172,16 @@ class RunBenchmarksTests(unittest.TestCase):
                     "expected_matches",
                     "found_matches",
                     "time_sec",
+                    "scan_time_ms",
+                    "search_time_ms",
+                    "result_write_time_ms",
+                    "log_write_time_ms",
                 },
             )
+            self.assertTrue(all(row["scan_time_ms"] == "1" for row in rows))
+            self.assertTrue(all(row["search_time_ms"] == "2" for row in rows))
+            self.assertTrue(all(row["result_write_time_ms"] == "3" for row in rows))
+            self.assertTrue(all(row["log_write_time_ms"] == "4" for row in rows))
 
             logged_runs = [
                 json.loads(line)

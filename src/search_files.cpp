@@ -13,6 +13,57 @@ static bool has_forbidden_extension(const fs::path& file)
     return std::find(blocked.begin(), blocked.end(), ext) != blocked.end();
 }
 
+static auto resolve_worker_count(const size_t requested_threads, const size_t total_files_count) -> size_t
+{
+    const size_t minimum_one_worker = std::max<size_t>(1, requested_threads);
+    if (total_files_count == 0) { return 0; }
+
+    // Tiny workloads do not benefit from idle workers, but they still pay
+    // thread creation and teardown overhead.
+    return std::min(minimum_one_worker, total_files_count);
+}
+
+static auto clamp_chunk_size(const size_t value, const size_t upper_bound) -> size_t
+{
+    return std::max<size_t>(1, std::min(value, upper_bound));
+}
+
+static auto compute_base_chunk_size(const size_t total_files_count, const size_t worker_count) -> size_t
+{
+    if (worker_count == 0) { return 1; }
+    return clamp_chunk_size(total_files_count / (worker_count * 4), MAX_FILES_PER_CHUNK);
+}
+
+static auto compute_runtime_chunk_size(const size_t start, const size_t total_files_count, const size_t worker_count,
+                                       const size_t base_chunk_size) -> size_t
+{
+    const size_t remaining_files = total_files_count - start;
+    const size_t tail_chunk_size = clamp_chunk_size(remaining_files / (worker_count * 2), base_chunk_size);
+    return std::min(base_chunk_size, tail_chunk_size);
+}
+
+static auto claim_next_chunk(std::atomic_size_t& index, const size_t total_files_count, const size_t worker_count)
+    -> std::pair<size_t, size_t>
+{
+    if (worker_count == 0 || total_files_count == 0) { return {total_files_count, total_files_count}; }
+
+    const size_t base_chunk_size = compute_base_chunk_size(total_files_count, worker_count);
+    size_t start = index.load(std::memory_order_relaxed);
+
+    while (start < total_files_count)
+    {
+        const size_t chunk_size = compute_runtime_chunk_size(start, total_files_count, worker_count, base_chunk_size);
+        const size_t next = std::min(start + chunk_size, total_files_count);
+
+        if (index.compare_exchange_weak(start, next, std::memory_order_relaxed))
+        {
+            return {start, next};
+        }
+    }
+
+    return {total_files_count, total_files_count};
+}
+
 FsScanResult collect_file_paths(const fs::path& root_dir)
 {
     FsScanResult scan_result;
@@ -111,24 +162,14 @@ void scan_dir(const fs::path& dir, FsScanResult& out, std::error_code& error_cod
 
 ProcessFileResult process_file(const std::filesystem::path& file_path, const std::string& pattern)
 {
-    std::error_code error_code;
-
-    static_cast<void>(fs::status(file_path, error_code));
-    if (error_code)
-    {
-        return {.total_matches = 0,
-                .matched_lines = {},
-                .error = ErrorLogEntry{scan_err::file_status_failure,
-                                            "Failed to stat: " + file_path.string() + " : " + error_code.message()}};
-    }
-
-    // The OS is the source of truth for actual read access.
+    // The OS open call is the source of truth for file readability at
+    // processing time, especially if the file changed after discovery.
     std::ifstream file(file_path);
     if (!file.is_open())
     {
-        return {.total_matches = 0, 
+        return {.total_matches = 0,
                 .matched_lines = {},
-                .error=ErrorLogEntry{scan_err::file_open_failure, "Cannot open file: " + file_path.string()}};
+                .error = ErrorLogEntry{scan_err::file_open_failure, "Cannot open file: " + file_path.string()}};
     }
 
     // normal read
@@ -142,7 +183,7 @@ ProcessFileResult process_file(const std::filesystem::path& file_path, const std
     while (std::getline(file, line))
     {
         // empty pattern matches every line once
-        if (pattern.empty()) 
+        if (pattern.empty())
         {
             matched_pattern_lines.emplace_back(line_number, line);
             ++total_matches;
@@ -159,7 +200,7 @@ ProcessFileResult process_file(const std::filesystem::path& file_path, const std
 
         matched_pattern_lines.emplace_back(line_number, line);
 
-        while (pos != std::string::npos) 
+        while (pos != std::string::npos)
         {
             ++total_matches;
             pos = line.find(pattern, pos + pat_len); // non-overlapping
@@ -168,7 +209,7 @@ ProcessFileResult process_file(const std::filesystem::path& file_path, const std
         ++line_number;
     }
 
-    return {.total_matches = total_matches, .matched_lines = std::move(matched_pattern_lines), .error=std::nullopt};
+    return {.total_matches = total_matches, .matched_lines = std::move(matched_pattern_lines), .error = std::nullopt};
 }
 
 static void worker_atomic(std::atomic_size_t& index, const FilePaths& files, const std::string& pattern,
@@ -190,27 +231,31 @@ static void worker_atomic(std::atomic_size_t& index, const FilePaths& files, con
 
     while (true)
     {
-        size_t file_index = index.fetch_add(1, std::memory_order_relaxed);
-        if (file_index >= total_files_count) { break; }
+        const auto [chunk_start, chunk_end] = claim_next_chunk(index, total_files_count, total_threads);
+        if (chunk_start >= total_files_count) { break; }
 
-        ProcessFileResult result = process_file(files[file_index], pattern);
-        if (result.error)
+        for (size_t file_index = chunk_start; file_index < chunk_end; ++file_index)
         {
-            // add error, do not add results, do not increment counters
-            local_errors.push_back(std::move(*result.error));
-            continue;
-        }
+            ProcessFileResult result = process_file(files[file_index], pattern);
+            if (result.error)
+            {
+                // File-read failures still count as consumed work for the
+                // scheduler, but they do not contribute to search results.
+                local_errors.push_back(std::move(*result.error));
+                continue;
+            }
 
-        std::string file_name = files[file_index].string();
-        const size_t match_count = result.total_matches;
+            std::string file_name = files[file_index].string();
+            const size_t match_count = result.total_matches;
 
-        if (match_count > 0)
-        {
-            patterns_count.fetch_add(match_count, std::memory_order_relaxed);
-            matched_files.fetch_add(1, std::memory_order_relaxed);
-            local_results.emplace_back(file_name, std::move(result.matched_lines));
+            if (match_count > 0)
+            {
+                patterns_count.fetch_add(match_count, std::memory_order_relaxed);
+                matched_files.fetch_add(1, std::memory_order_relaxed);
+                local_results.emplace_back(file_name, std::move(result.matched_lines));
+            }
+            local_logs.emplace_back(match_count, std::move(file_name));
         }
-        local_logs.emplace_back(match_count, std::move(file_name));
     }
 
     // writing local results to shared results
@@ -233,7 +278,10 @@ static void worker_atomic(std::atomic_size_t& index, const FilePaths& files, con
 void process_files_with_thread_pool(const FilePaths& files_paths, SearchRunResult& run_results,
                                     const std::string& pattern, const size_t threads_count)
 {
-    const size_t worker_count = std::max<size_t>(1, threads_count);
+    const size_t worker_count = resolve_worker_count(threads_count, files_paths.size());
+    run_results.used_threads = worker_count;
+    if (worker_count == 0) { return; }
+
     std::atomic_size_t index{0};
     std::atomic_size_t matched_files_count{0};
     std::atomic_size_t matched_patterns_count{0};

@@ -5,7 +5,7 @@ import random
 import tempfile
 from pathlib import Path
 
-from common import benchmark_root, default_data_root, ensure_dir, load_json, parse_found_count, run_command
+from common import benchmark_root, default_data_root, ensure_dir, load_json, parse_summary_output, run_command
 
 REPO_ROOT = benchmark_root(__file__).parent
 CPP_GREP_BIN = REPO_ROOT / "build" / "release" / "cpp-grep"
@@ -21,6 +21,10 @@ RESULT_COLUMNS = [
     "expected_matches",
     "found_matches",
     "time_sec",
+    "scan_time_ms",
+    "search_time_ms",
+    "result_write_time_ms",
+    "log_write_time_ms",
 ]
 
 THREADS = [1, 2, 4, 8, 16]
@@ -261,7 +265,8 @@ def main(
                     )
 
                     stdout, elapsed = run_command(cmd, env=env)
-                    found = parse_found_count(stdout)
+                    summary = parse_summary_output(stdout)
+                    found = summary["found_matches"]
 
                     if found != expected_total:
                         raise AssertionError(
@@ -281,6 +286,10 @@ def main(
                                 expected_total,
                                 found,
                                 f"{elapsed:.6f}",
+                                summary["scan_time_ms"],
+                                summary["search_time_ms"],
+                                summary["result_write_time_ms"],
+                                summary["log_write_time_ms"],
                             ]
                         )
                         print(

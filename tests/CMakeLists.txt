@@ -7,6 +7,7 @@ add_executable(unit_tests
     test_process_files_with_thread_pool.cpp
     test_write_result_file.cpp
     test_write_log_file.cpp
+    test_print_output_to_cmd.cpp
     test_read_cmdline_parameters.cpp
 )
 

@@ -77,10 +77,28 @@ TEST_CASE("process_files_with_thread_pool: zero thread count falls back to one w
     REQUIRE(run.results.size() == 1);
     REQUIRE(run.matched_files == 1);
     REQUIRE(run.matched_patterns == 1);
+    REQUIRE(run.used_threads == 1);
     REQUIRE(run.thread_logs.size() == 1);
     REQUIRE(run.thread_logs[0].first == 0);
     REQUIRE(run.thread_logs[0].second.size() == 1);
     REQUIRE(run.file_read_errors.empty());
+}
+
+TEST_CASE("process_files_with_thread_pool: worker count is capped by file count")
+{
+    TempDir dir("tp_thread_cap");
+    auto file = dir.path / "one.txt";
+    {
+        std::ofstream out(file);
+        out << "hello world\n";
+    }
+
+    SearchRunResult run;
+    process_files_with_thread_pool({file}, run, "hello", 8);
+
+    REQUIRE(run.results.size() == 1);
+    REQUIRE(run.used_threads == 1);
+    REQUIRE(run.thread_logs.size() == 1);
 }
 
 TEST_CASE("process_files_with_thread_pool: multiple files, single thread")
@@ -255,6 +273,62 @@ TEST_CASE("process_files_with_thread_pool: unreadable file produces error and is
     REQUIRE(run.matched_patterns >= 1);
 #endif
 
+}
+
+TEST_CASE("process_files_with_thread_pool: file error inside chunk does not stop later files")
+{
+    TempDir dir("tp_chunk_error");
+
+    FilePaths files;
+    files.reserve(MAX_FILES_PER_CHUNK + 2);
+
+    for (size_t index = 0; index < MAX_FILES_PER_CHUNK + 2; ++index)
+    {
+        auto file_path = dir.path / ("f" + std::to_string(index) + ".txt");
+        std::ofstream out(file_path);
+        out << "nothing\n";
+        files.push_back(file_path);
+    }
+
+    {
+        std::ofstream out(files.back());
+        out << "hello from tail\n";
+    }
+
+#ifdef __linux__
+    fs::permissions(files[5], fs::perms::none, fs::perm_options::replace);
+    PermissionRestoreGuard restore_permissions{files[5], fs::perms::owner_all};
+#endif
+
+    SearchRunResult run;
+    process_files_with_thread_pool(files, run, "hello", 1);
+
+#ifdef __linux__
+    if (std::getenv("CI") != nullptr || geteuid() == 0)
+    {
+        SUCCEED();
+    }
+    else
+    {
+        REQUIRE(run.file_read_errors.size() >= 1);
+        REQUIRE(run.matched_files == 1);
+        REQUIRE(run.matched_patterns == 1);
+
+        bool saw_tail_match = false;
+        for (const auto& [file_name, matches] : run.results)
+        {
+            if (file_name == files.back().string())
+            {
+                REQUIRE(matches.size() == 1);
+                saw_tail_match = true;
+            }
+        }
+        REQUIRE(saw_tail_match);
+    }
+#else
+    REQUIRE(run.matched_files >= 1);
+    REQUIRE(run.matched_patterns >= 1);
+#endif
 }
 
 TEST_CASE("process_files_with_thread_pool: stress test with many files")

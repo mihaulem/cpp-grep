@@ -67,6 +67,7 @@ Default behavior:
 - uses thread counts `1,2,4,8,16`
 - shuffles the full cartesian measured plan of suite/scenario/mode/thread/iteration
 - validates every run against `benchmark/data/expected.json`
+- stores phase timings from CLI summary alongside end-to-end wall-clock time
 
 Useful options:
 
@@ -103,6 +104,8 @@ This is the balanced slim plot set:
 ## Notes
 - Benchmarks treat CLI stdout label `Patterns count:` as part of the benchmark
   contract.
+- Benchmarks also treat `Scan time:`, `Search time:`, `Result write time:`,
+  and `Log write time:` as part of the CLI summary contract.
 - Output-bearing runs write fresh result/log file paths per measured iteration.
 - `end-to-end elapsed time` is the measured metric: process startup, CLI parse,
   scan, search, optional writes, and exit.
