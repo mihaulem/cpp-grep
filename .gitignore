@@ -55,6 +55,7 @@ bin/
 obj/
 other/
 __pycache__/
+scripts/*
 
 # CMake/Ninja generated files
 CMakeFiles/
@@ -79,3 +80,21 @@ benchmark/results/
 benchmark/plots/
 benchmark/data/
 benchmark/bench_100it_3warmup/
+benchmark/compare-after-*/
+benchmark/compare-after-chunk-*/
+benchmark/compare-after-adaptive-chunk-*/
+benchmark/cppgrep-bench-*/
+benchmark/full-run-*/
+
+# Caches
+.cache/
+.ccache/
+.venv/
+__pycache__/
+
+# Keys
+.env
+
+# Local agent context
+CONTEXT.md
+**/CONTEXT.md

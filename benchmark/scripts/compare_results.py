@@ -10,8 +10,6 @@ CANONICAL_ROWS = [
     ("regime_based", "large_files", "search-only"),
     ("normalized", "small_files", "search-only"),
     ("normalized", "large_files", "full-cli"),
-    ("normalized_tree", "small_files_depth4", "search-only"),
-    ("normalized_tree", "small_files_depth2", "search-only"),
 ]
 
 
@@ -20,12 +18,14 @@ def load_rows(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
-def median_metric(rows: list[dict[str, str]], metric: str, optional: bool = False) -> float | None:
+def median_metric(rows: list[dict[str, str]], metric: str) -> float:
+    return float(statistics.median(float(row[metric]) for row in rows))
+
+
+def median_optional_metric(rows: list[dict[str, str]], metric: str) -> float | None:
     values = [float(row[metric]) for row in rows if metric in row and row[metric] != ""]
     if not values:
-        if optional:
-            return None
-        raise ValueError(f"No values for metric {metric}")
+        return None
     return float(statistics.median(values))
 
 
@@ -57,14 +57,14 @@ def summarize_case(rows: list[dict[str, str]], suite: str, scenario: str, mode: 
     summary = {
         "time_1t_sec": median_metric(rows_1t, "time_sec"),
         "time_16t_sec": median_metric(rows_16t, "time_sec"),
-        "scan_1t_ms": median_metric(rows_1t, "scan_time_ms", optional=True),
-        "scan_16t_ms": median_metric(rows_16t, "scan_time_ms", optional=True),
-        "search_1t_ms": median_metric(rows_1t, "search_time_ms", optional=True),
-        "search_16t_ms": median_metric(rows_16t, "search_time_ms", optional=True),
-        "result_write_1t_ms": median_metric(rows_1t, "result_write_time_ms", optional=True),
-        "result_write_16t_ms": median_metric(rows_16t, "result_write_time_ms", optional=True),
-        "log_write_1t_ms": median_metric(rows_1t, "log_write_time_ms", optional=True),
-        "log_write_16t_ms": median_metric(rows_16t, "log_write_time_ms", optional=True),
+        "scan_1t_ms": median_optional_metric(rows_1t, "scan_time_ms"),
+        "scan_16t_ms": median_optional_metric(rows_16t, "scan_time_ms"),
+        "search_1t_ms": median_optional_metric(rows_1t, "search_time_ms"),
+        "search_16t_ms": median_optional_metric(rows_16t, "search_time_ms"),
+        "result_write_1t_ms": median_optional_metric(rows_1t, "result_write_time_ms"),
+        "result_write_16t_ms": median_optional_metric(rows_16t, "result_write_time_ms"),
+        "log_write_1t_ms": median_optional_metric(rows_1t, "log_write_time_ms"),
+        "log_write_16t_ms": median_optional_metric(rows_16t, "log_write_time_ms"),
     }
     summary["speedup_16t"] = summary["time_1t_sec"] / summary["time_16t_sec"]
     return summary
@@ -126,25 +126,22 @@ def summarize_comparison(
     return summary
 
 
-def format_optional_pct(value: float | None) -> str:
-    if value is None:
-        return "n/a"
-    return f"{value:+.1f}%"
-
-
 def print_text_summary(summary: list[dict[str, object]]) -> None:
     print("case | 1T | 16T | speedup | deltas")
     print("--- | --- | --- | --- | ---")
     for row in summary:
+        case = f"{row['suite']}/{row['scenario']}/{row['mode']}"
         baseline = row["baseline"]
         candidate = row["candidate"]
         delta = row["delta"]
         print(
-            f"{row['suite']}/{row['scenario']}/{row['mode']} | "
+            f"{case} | "
             f"1T {baseline['time_1t_sec']:.4f}s -> {candidate['time_1t_sec']:.4f}s ({delta['time_1t_pct']:+.1f}%) | "
             f"16T {baseline['time_16t_sec']:.4f}s -> {candidate['time_16t_sec']:.4f}s ({delta['time_16t_pct']:+.1f}%) | "
-            f"speedup {baseline['speedup_16t']:.2f}x -> {candidate['speedup_16t']:.2f}x ({delta['speedup_16t_pct']:+.1f}%) | "
-            f"scan1T {format_optional_pct(delta['scan_1t_pct'])}, search1T {format_optional_pct(delta['search_1t_pct'])}"
+            f"speedup {baseline['speedup_16t']:.2f}x -> {candidate['speedup_16t']:.2f}x "
+            f"({delta['speedup_16t_pct']:+.1f}%) | "
+            f"scan1T {format_optional_pct(delta['scan_1t_pct'])}, "
+            f"search1T {format_optional_pct(delta['search_1t_pct'])}"
         )
 
 
@@ -215,6 +212,12 @@ def print_many_summary(comparisons: list[dict[str, object]]) -> None:
         print(f"{suite}/{scenario}/{mode} | " + " | ".join(values))
 
 
+def format_optional_pct(value: float | None) -> str:
+    if value is None:
+        return "n/a"
+    return f"{value:+.1f}%"
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Compare canonical benchmark rows against a baseline CSV.")
     parser.add_argument("baseline", type=Path)
@@ -226,7 +229,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     args = parser.parse_args(argv)
 
-    labels = [label.strip() for label in args.labels.split(",") if label.strip()] if args.labels else None
+    labels = [label.strip() for label in args.labels.split(",")] if args.labels else None
     comparisons = summarize_many(args.baseline, args.candidate, labels)
 
     if args.json_output:

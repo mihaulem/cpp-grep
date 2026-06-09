@@ -338,6 +338,32 @@ TEST_CASE("scan_dir: broken symlink is logged and skipped")
     REQUIRE(err_code.value() == 0);
 }
 
+TEST_CASE("scan_dir: symlink file is included without error")
+{
+    TempDir root("scan_symlink_file");
+
+    root.create_file("target.txt", "ok");
+
+    auto link_path = root.path / "alias.txt";
+    if (!create_file_symlink_or_skip(root.path / "target.txt", link_path)) { return; }
+
+    FsScanResult out;
+    std::error_code err_code;
+
+    scan_dir(root.path, out, err_code);
+
+    std::vector<std::string> names;
+    for (auto& file : out.files)
+    {
+        names.push_back(file.filename().string());
+    }
+
+    REQUIRE(std::find(names.begin(), names.end(), "target.txt") != names.end());
+    REQUIRE(std::find(names.begin(), names.end(), "alias.txt") != names.end());
+    REQUIRE(out.scan_errors.empty());
+    REQUIRE(err_code.value() == 0);
+}
+
 TEST_CASE("scan_dir: symlink directory is skipped without error")
 {
     TempDir root("scan_symlink_dir");

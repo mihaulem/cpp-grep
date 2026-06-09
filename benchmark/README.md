@@ -101,6 +101,18 @@ This is the balanced slim plot set:
 - direct scenario comparison within one mode
 - one suite-level speedup overview
 
+## Compare runs
+Compares canonical benchmark rows against a baseline CSV and prints median
+`1T`, median `16T`, and `16T speedup` deltas.
+
+```bash
+python3 benchmark/scripts/compare_results.py \
+  benchmark/full-run-20260531-130455/raw_results.csv \
+  benchmark/compare-after-adaptive-chunk-20260531-163133/raw_results.csv
+```
+
+Use `--json` for machine-readable output.
+
 ## Notes
 - Benchmarks treat CLI stdout label `Patterns count:` as part of the benchmark
   contract.
