@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="520" viewBox="0 0 920 520">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="30" y="30" font-family="Arial, sans-serif" font-size="20" font-weight="700">cpp-grep performance progress, 16 threads</text>
+<text x="30" y="50" font-family="Arial, sans-serif" font-size="12" fill="#555">Median end-to-end time; lower is better</text>
+<line x1="95" y1="425.0" x2="890" y2="425.0" stroke="#e5e7eb"/>
+<text x="85" y="429.0" text-anchor="end" font-family="Arial, sans-serif" font-size="11" fill="#555">0.000s</text>
+<line x1="95" y1="350.0" x2="890" y2="350.0" stroke="#e5e7eb"/>
+<text x="85" y="354.0" text-anchor="end" font-family="Arial, sans-serif" font-size="11" fill="#555">0.056s</text>
+<line x1="95" y1="275.0" x2="890" y2="275.0" stroke="#e5e7eb"/>
+<text x="85" y="279.0" text-anchor="end" font-family="Arial, sans-serif" font-size="11" fill="#555">0.112s</text>
+<line x1="95" y1="200.0" x2="890" y2="200.0" stroke="#e5e7eb"/>
+<text x="85" y="204.0" text-anchor="end" font-family="Arial, sans-serif" font-size="11" fill="#555">0.168s</text>
+<line x1="95" y1="125.0" x2="890" y2="125.0" stroke="#e5e7eb"/>
+<text x="85" y="129.0" text-anchor="end" font-family="Arial, sans-serif" font-size="11" fill="#555">0.224s</text>
+<line x1="95" y1="50.0" x2="890" y2="50.0" stroke="#e5e7eb"/>
+<text x="85" y="54.0" text-anchor="end" font-family="Arial, sans-serif" font-size="11" fill="#555">0.281s</text>
+<line x1="95" y1="50" x2="95" y2="425" stroke="#111827"/>
+<line x1="95" y1="425" x2="890" y2="425" stroke="#111827"/>
+<text x="95.0" y="449" text-anchor="middle" font-family="Arial, sans-serif" font-size="12">Baseline</text>
+<text x="360.0" y="449" text-anchor="middle" font-family="Arial, sans-serif" font-size="12">After opt</text>
+<text x="625.0" y="449" text-anchor="middle" font-family="Arial, sans-serif" font-size="12">Chunk</text>
+<text x="890.0" y="449" text-anchor="middle" font-family="Arial, sans-serif" font-size="12">Adaptive</text>
+<polyline fill="none" stroke="#2563eb" stroke-width="3" points="95.0,360.9 360.0,377.1 625.0,378.1 890.0,379.1"/>
+<circle cx="95.0" cy="360.9" r="4" fill="#2563eb"/>
+<circle cx="360.0" cy="377.1" r="4" fill="#2563eb"/>
+<circle cx="625.0" cy="378.1" r="4" fill="#2563eb"/>
+<circle cx="890.0" cy="379.1" r="4" fill="#2563eb"/>
+<rect x="95" y="472" width="12" height="12" fill="#2563eb"/>
+<text x="113" y="482" font-family="Arial, sans-serif" font-size="12">regime small</text>
+<polyline fill="none" stroke="#16a34a" stroke-width="3" points="95.0,279.9 360.0,280.6 625.0,283.6 890.0,292.7"/>
+<circle cx="95.0" cy="279.9" r="4" fill="#16a34a"/>
+<circle cx="360.0" cy="280.6" r="4" fill="#16a34a"/>
+<circle cx="625.0" cy="283.6" r="4" fill="#16a34a"/>
+<circle cx="890.0" cy="292.7" r="4" fill="#16a34a"/>
+<rect x="285" y="472" width="12" height="12" fill="#16a34a"/>
+<text x="303" y="482" font-family="Arial, sans-serif" font-size="12">regime medium</text>
+<polyline fill="none" stroke="#dc2626" stroke-width="3" points="95.0,160.9 360.0,171.0 625.0,84.1 890.0,185.6"/>
+<circle cx="95.0" cy="160.9" r="4" fill="#dc2626"/>
+<circle cx="360.0" cy="171.0" r="4" fill="#dc2626"/>
+<circle cx="625.0" cy="84.1" r="4" fill="#dc2626"/>
+<circle cx="890.0" cy="185.6" r="4" fill="#dc2626"/>
+<rect x="475" y="472" width="12" height="12" fill="#dc2626"/>
+<text x="493" y="482" font-family="Arial, sans-serif" font-size="12">regime large</text>
+<polyline fill="none" stroke="#9333ea" stroke-width="3" points="95.0,359.5 360.0,375.7 625.0,375.3 890.0,377.8"/>
+<circle cx="95.0" cy="359.5" r="4" fill="#9333ea"/>
+<circle cx="360.0" cy="375.7" r="4" fill="#9333ea"/>
+<circle cx="625.0" cy="375.3" r="4" fill="#9333ea"/>
+<circle cx="890.0" cy="377.8" r="4" fill="#9333ea"/>
+<rect x="665" y="472" width="12" height="12" fill="#9333ea"/>
+<text x="683" y="482" font-family="Arial, sans-serif" font-size="12">norm small</text>
+</svg>

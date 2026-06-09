@@ -29,3 +29,16 @@ benchmark/results/
 benchmark/plots/
 benchmark/data/
 benchmark/bench_100it_3warmup/
+benchmark/compare-after-*/
+benchmark/compare-after-chunk-*/
+benchmark/compare-after-adaptive-chunk-*/
+benchmark/cppgrep-bench-*/
+benchmark/full-run-*/
+scripts/
+
+# Key
+.env
+
+# Local agent context
+CONTEXT.md
+**/CONTEXT.md
