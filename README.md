@@ -42,11 +42,13 @@ This project demonstrates practical use of:
 ## Docker
 
 Build the image:
+
 ```bash
 docker build -t cpp-grep .
 ```
 
 Run:
+
 ```bash
 docker run --rm cpp-grep --help
 ```
@@ -160,12 +162,14 @@ Plots are generated into `benchmark/plots` as SVG files (see
 `benchmark/README.md` for commands and config details).
 
 Benchmark model:
+
 - Two suites: `regime_based` and `normalized`
 - Three modes: `search-only`, `result-only`, `full-cli`
 - One unified CSV covering suite/scenario/mode/thread/iteration
 - Mixed randomized measured plan to reduce drift between scenarios and modes
 
 Plot set:
+
 - `time_by_mode_<scenario>.svg`
 - `time_by_scenario_<mode>.svg`
 - `speedup_overview.svg`

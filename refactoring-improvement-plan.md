@@ -135,6 +135,14 @@ docker run --rm cpp-grep-runtime-check --help
 - Consider small wrapper functions around result/log writing if `main.cpp` still feels too lambda-heavy.
 - Consider `std::variant` or C++23 `std::expected` only if result/error contracts become more complex. The current direct `FileMatches` plus optional error is simpler for this CLI.
 
+## Recent performance experiment conclusion
+
+- `perf/streaming-discovery` (`stream`) and `perf/byte-aware-scheduling` (`byte`) were benchmarked against the existing baseline and `perf/count-only-search`.
+- `stream` gives a narrow win in `regime_based/small_files/search-only` at low thread counts, and a small/neutral effect in `regime_based/medium_files/search-only` at 1-4 threads.
+- `stream` regresses strongly on `regime_based/large_files/search-only`, especially at higher thread counts.
+- `byte` does not produce a reliable general improvement and often degrades performance relative to baseline on small/medium file shapes.
+- Recommendation: do not pursue `stream` or `byte` as general-purpose default optimization strategies. Treat them as experimental branches only, and revert or remove them from the mainline optimization plan unless a future use case specifically targets the narrow small/medium-file regime.
+
 ## Commit Guidance
 
 - Commit this document if it is meant to be part of the MR context and useful for reviewers.

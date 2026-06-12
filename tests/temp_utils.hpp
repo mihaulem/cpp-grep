@@ -19,7 +19,7 @@ private:
     {
     };
 
-    TempDir(std::filesystem::path existing_path, ExistingPathTag) : path(std::move(existing_path)) {}
+    TempDir(std::filesystem::path existing_path, ExistingPathTag tag) : path(std::move(existing_path)) {}
 
     static auto make_unique_path(const std::string& prefix) -> std::filesystem::path
     {
@@ -117,7 +117,7 @@ struct PermissionRestoreGuard
     }
 
 private:
-    void restore()
+    void restore() const
     {
         std::error_code err_code;
         if (!path.empty()) { fs::permissions(path, perms, fs::perm_options::replace, err_code); }

@@ -27,6 +27,7 @@ python3 benchmark/scripts/generate_data.py path/to/config.json
 Generated layout:
 - `benchmark/data/<suite>/<scenario>/...`
 - `benchmark/data/expected.json`
+- `benchmark/results/runs/<timestamp>/...` for benchmark run artifacts
 
 The expectation manifest stores per-file expected matches plus per-scenario
 summary totals.
@@ -55,7 +56,7 @@ python3 benchmark/scripts/plot_results.py
 ```
 
 ## Run benchmarks
-Writes one unified CSV to `benchmark/results/raw_results.csv`.
+Writes one unified CSV to `benchmark/results/raw_results.csv` and stores per-run output artifacts under `benchmark/results/runs/<timestamp>/`.
 
 ```bash
 python3 benchmark/scripts/run_benchmarks.py
@@ -121,3 +122,11 @@ Use `--json` for machine-readable output.
 - Output-bearing runs write fresh result/log file paths per measured iteration.
 - `end-to-end elapsed time` is the measured metric: process startup, CLI parse,
   scan, search, optional writes, and exit.
+
+## Performance Documentation
+
+See [PERF_BASELINE_AND_PROGRESS_2026-06-09.md](PERF_BASELINE_AND_PROGRESS_2026-06-09.md)
+for comprehensive performance analysis, including:
+- Official baseline (May 31, 2026)
+- Optimization progress from the first performance loop (June 9, 2026)
+- Experimental branches and decisions (what was kept and what was reverted)

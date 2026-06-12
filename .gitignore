@@ -76,15 +76,8 @@ Testing/
 compile_commands.json
 
 # Ignore Benchmark Data
-benchmark/results/
-benchmark/plots/
-benchmark/data/
-benchmark/bench_100it_3warmup/
-benchmark/compare-after-*/
-benchmark/compare-after-chunk-*/
-benchmark/compare-after-adaptive-chunk-*/
-benchmark/cppgrep-bench-*/
-benchmark/full-run-*/
+benchmark/data
+benchmark/results
 
 # Caches
 .cache/
@@ -98,3 +91,4 @@ __pycache__/
 # Local agent context
 CONTEXT.md
 **/CONTEXT.md
+.skills/*
