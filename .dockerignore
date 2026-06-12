@@ -25,16 +25,7 @@ grep.log
 __pycache__/
 
 # Benchmark generated data
-benchmark/results/
-benchmark/plots/
-benchmark/data/
-benchmark/bench_100it_3warmup/
-benchmark/compare-after-*/
-benchmark/compare-after-chunk-*/
-benchmark/compare-after-adaptive-chunk-*/
-benchmark/cppgrep-bench-*/
-benchmark/full-run-*/
-scripts/
+benchmark/*
 
 # Key
 .env
@@ -42,3 +33,4 @@ scripts/
 # Local agent context
 CONTEXT.md
 **/CONTEXT.md
+.skills/*

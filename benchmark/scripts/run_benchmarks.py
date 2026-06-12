@@ -2,7 +2,7 @@ import argparse
 import csv
 import os
 import random
-import tempfile
+from datetime import datetime
 from pathlib import Path
 
 from common import benchmark_root, default_data_root, ensure_dir, load_json, parse_summary_output, run_command
@@ -11,6 +11,7 @@ REPO_ROOT = benchmark_root(__file__).parent
 CPP_GREP_BIN = REPO_ROOT / "build" / "release" / "cpp-grep"
 DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent.parent / "scenarios" / "default.json"
 DEFAULT_DATA_ROOT = default_data_root(__file__)
+DEFAULT_RUNS_ROOT = Path(__file__).resolve().parent.parent / "results" / "runs"
 RESULT_COLUMNS = [
     "suite",
     "scenario",
@@ -199,6 +200,7 @@ def main(
     modes: list[str] | None = None,
     data_root: Path | None = None,
     results_path: Path | None = None,
+    runs_root: Path | None = None,
     env: dict[str, str] | None = None,
 ) -> None:
     config = load_json(config_path)
@@ -209,7 +211,9 @@ def main(
     validate_benchmark_binary(bin_path, allow_non_release)
 
     results_path = results_path or (Path(__file__).parent.parent / "results" / "raw_results.csv")
+    runs_root = runs_root or results_path.parent / "runs"
     ensure_dir(results_path.parent)
+    ensure_dir(runs_root)
     modes = modes or list(BENCHMARK_MODES)
     scenario_catalog = build_scenario_catalog(config, expected, data_root)
 
@@ -230,75 +234,77 @@ def main(
         seed=config["seed"],
     )
 
+    run_root = runs_root / datetime.now().strftime("run-%Y%m%d-%H%M%S-%f")
+    ensure_dir(run_root)
+
     with results_path.open("w", newline="", encoding="utf-8") as csv_file:
         writer = csv.writer(csv_file)
         writer.writerow(RESULT_COLUMNS)
 
-        with tempfile.TemporaryDirectory(prefix="cpp-grep-benchmarks-") as tmp:
-            output_root = Path(tmp)
+        output_root = run_root
 
-            def run_plan(plan: list[dict[str, int | str]], measured: bool) -> None:
-                for entry in plan:
-                    suite_name = str(entry["suite"])
-                    scenario_name = str(entry["scenario"])
-                    mode = str(entry["mode"])
-                    iteration = int(entry["iteration"])
-                    thread_count = int(entry["threads"])
+        def run_plan(plan: list[dict[str, int | str]], measured: bool) -> None:
+            for entry in plan:
+                suite_name = str(entry["suite"])
+                scenario_name = str(entry["scenario"])
+                mode = str(entry["mode"])
+                iteration = int(entry["iteration"])
+                thread_count = int(entry["threads"])
 
-                    scenario_info = scenario_catalog[(suite_name, scenario_name)]
-                    scenario_dir = scenario_info["dir"]
-                    expected_total = scenario_info["expected_matches"]
-                    run_label = (
-                        f"{suite_name}_{scenario_name}_{mode}_t{thread_count}_i{iteration}"
-                    ).replace("/", "_")
-                    output_dir = output_root / suite_name / scenario_name
-                    ensure_dir(output_dir)
+                scenario_info = scenario_catalog[(suite_name, scenario_name)]
+                scenario_dir = scenario_info["dir"]
+                expected_total = scenario_info["expected_matches"]
+                run_label = (
+                    f"{suite_name}_{scenario_name}_{mode}_t{thread_count}_i{iteration}"
+                ).replace("/", "_")
+                output_dir = output_root / suite_name / scenario_name
+                ensure_dir(output_dir)
 
-                    cmd = build_command(
-                        bin_path,
-                        config["needle"],
-                        scenario_dir,
-                        thread_count,
-                        mode,
-                        output_dir,
-                        run_label,
+                cmd = build_command(
+                    bin_path,
+                    config["needle"],
+                    scenario_dir,
+                    thread_count,
+                    mode,
+                    output_dir,
+                    run_label,
+                )
+
+                stdout, elapsed = run_command(cmd, env=env)
+                summary = parse_summary_output(stdout)
+                found = summary["found_matches"]
+
+                if found != expected_total:
+                    raise AssertionError(
+                        f"Mismatch for {suite_name}/{scenario_name} @ {thread_count} threads "
+                        f"in mode {mode} (expected {expected_total}, got {found})"
                     )
 
-                    stdout, elapsed = run_command(cmd, env=env)
-                    summary = parse_summary_output(stdout)
-                    found = summary["found_matches"]
+                if measured:
+                    writer.writerow(
+                        [
+                            suite_name,
+                            scenario_name,
+                            mode,
+                            iteration,
+                            thread_count,
+                            scenario_info["file_count"],
+                            expected_total,
+                            found,
+                            f"{elapsed:.6f}",
+                            summary["scan_time_ms"],
+                            summary["search_time_ms"],
+                            summary["result_write_time_ms"],
+                            summary["log_write_time_ms"],
+                        ]
+                    )
+                    print(
+                        f"[{suite_name}/{scenario_name}] mode={mode} "
+                        f"iter={iteration} threads={thread_count} time={elapsed:.3f}s"
+                    )
 
-                    if found != expected_total:
-                        raise AssertionError(
-                            f"Mismatch for {suite_name}/{scenario_name} @ {thread_count} threads "
-                            f"in mode {mode} (expected {expected_total}, got {found})"
-                        )
-
-                    if measured:
-                        writer.writerow(
-                            [
-                                suite_name,
-                                scenario_name,
-                                mode,
-                                iteration,
-                                thread_count,
-                                scenario_info["file_count"],
-                                expected_total,
-                                found,
-                                f"{elapsed:.6f}",
-                                summary["scan_time_ms"],
-                                summary["search_time_ms"],
-                                summary["result_write_time_ms"],
-                                summary["log_write_time_ms"],
-                            ]
-                        )
-                        print(
-                            f"[{suite_name}/{scenario_name}] mode={mode} "
-                            f"iter={iteration} threads={thread_count} time={elapsed:.3f}s"
-                        )
-
-            run_plan(warmup_plan, measured=False)
-            run_plan(measured_plan, measured=True)
+        run_plan(warmup_plan, measured=False)
+        run_plan(measured_plan, measured=True)
 
 
 if __name__ == "__main__":
@@ -332,6 +338,12 @@ if __name__ == "__main__":
         action="store_true",
         help="Allow Debug, sanitizer, or coverage-instrumented binaries.",
     )
+    parser.add_argument(
+        "--run-root",
+        type=Path,
+        default=DEFAULT_RUNS_ROOT,
+        help="Root directory for per-run output artifacts (default: benchmark/results/runs).",
+    )
     args = parser.parse_args()
 
     if args.iterations <= 0:
@@ -348,4 +360,5 @@ if __name__ == "__main__":
         shuffle_runs=not args.ordered,
         allow_non_release=args.allow_non_release,
         modes=parse_modes(args.modes),
+        runs_root=args.run_root,
     )
