@@ -67,17 +67,7 @@ class PlotResultsTests(unittest.TestCase):
             plot_results.main(csv_path=csv_path, output_dir=output_dir)
 
             expected_files = [
-                output_dir / "regime_based" / "time_by_mode_small_files.svg",
-                output_dir / "regime_based" / "time_by_mode_large_files.svg",
-                output_dir / "regime_based" / "time_by_scenario_search-only.svg",
-                output_dir / "regime_based" / "time_by_scenario_result-only.svg",
-                output_dir / "regime_based" / "time_by_scenario_full-cli.svg",
                 output_dir / "regime_based" / "speedup_overview.svg",
-                output_dir / "normalized" / "time_by_mode_many_small_files.svg",
-                output_dir / "normalized" / "time_by_mode_few_large_files.svg",
-                output_dir / "normalized" / "time_by_scenario_search-only.svg",
-                output_dir / "normalized" / "time_by_scenario_result-only.svg",
-                output_dir / "normalized" / "time_by_scenario_full-cli.svg",
                 output_dir / "normalized" / "speedup_overview.svg",
             ]
 

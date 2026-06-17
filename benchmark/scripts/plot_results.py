@@ -28,11 +28,7 @@ COLORS = [
 
 def load_results(csv_path: Path) -> list[dict]:
     with csv_path.open("r", encoding="utf-8", newline="") as csv_file:
-        rows = list(csv.DictReader(csv_file))
-
-    parsed = []
-    for row in rows:
-        parsed.append(
+        return [
             {
                 "suite": row["suite"],
                 "scenario": row["scenario"],
@@ -44,8 +40,8 @@ def load_results(csv_path: Path) -> list[dict]:
                 "found_matches": int(row["found_matches"]),
                 "time_sec": float(row["time_sec"]),
             }
-        )
-    return parsed
+            for row in csv.DictReader(csv_file)
+        ]
 
 
 def aggregate_results(rows: list[dict]) -> list[dict]:
@@ -66,15 +62,6 @@ def aggregate_results(rows: list[dict]) -> list[dict]:
             }
         )
     return aggregated
-
-
-def group_series(entries: list[dict], key_name: str) -> dict[str, list[tuple[int, float]]]:
-    grouped: dict[str, list[tuple[int, float]]] = defaultdict(list)
-    for entry in entries:
-        grouped[str(entry[key_name])].append((int(entry["threads"]), float(entry["median_time"])))
-    for points in grouped.values():
-        points.sort(key=lambda item: item[0])
-    return dict(sorted(grouped.items()))
 
 
 def compute_speedup_series(entries: list[dict]) -> dict[str, list[tuple[int, float]]]:
@@ -242,29 +229,6 @@ def write_line_chart_svg(
 def write_suite_plots(suite_name: str, suite_entries: list[dict], output_dir: Path) -> None:
     suite_dir = output_dir / suite_name
     suite_dir.mkdir(parents=True, exist_ok=True)
-
-    scenarios = sorted({entry["scenario"] for entry in suite_entries})
-    modes = sorted({entry["mode"] for entry in suite_entries})
-
-    for scenario_name in scenarios:
-        scenario_entries = [entry for entry in suite_entries if entry["scenario"] == scenario_name]
-        series = group_series(scenario_entries, "mode")
-        write_line_chart_svg(
-            suite_dir / f"time_by_mode_{scenario_name}.svg",
-            f"{suite_name}: time vs threads by mode ({scenario_name})",
-            "Median time [s]",
-            series,
-        )
-
-    for mode_name in modes:
-        mode_entries = [entry for entry in suite_entries if entry["mode"] == mode_name]
-        series = group_series(mode_entries, "scenario")
-        write_line_chart_svg(
-            suite_dir / f"time_by_scenario_{mode_name}.svg",
-            f"{suite_name}: time vs threads by scenario ({mode_name})",
-            "Median time [s]",
-            series,
-        )
 
     speedup_series = compute_speedup_series(suite_entries)
     write_line_chart_svg(

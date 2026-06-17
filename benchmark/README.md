@@ -33,11 +33,33 @@ The expectation manifest stores per-file expected matches plus per-scenario
 summary totals.
 
 ## Config model
-The default config contains two suites:
+The default config contains three suites:
 
 - `regime_based`: workload regimes such as many small files or few large files.
 - `normalized`: same actual total bytes and same actual expected matches across
-  scenarios, so comparisons isolate file-shape effects more tightly.
+  scenarios, so comparisons isolate file-shape effects more tightly. Files are
+  laid out flat in the scenario directory.
+- `normalized_tree`: same normalization as `normalized` (identical total bytes
+  and matches), but files are scattered into a nested directory tree. This suite
+  exposes the cost of recursive directory traversal and is intended for
+  benchmarking parallel scanning strategies. Each file-count class is generated
+  twice: with `tree_depth: 2` and `tree_depth: 4`.
+
+Scenario-level tree controls (optional, default flat):
+
+- `tree_depth`: number of nested directory levels under the scenario root.
+- `files_per_leaf`: target number of files stored in each leaf directory.
+
+Example scenario config:
+
+```json
+{
+  "files": 10000,
+  "line_length": 80,
+  "tree_depth": 4,
+  "files_per_leaf": 6
+}
+```
 
 Each run also measures three benchmark modes:
 

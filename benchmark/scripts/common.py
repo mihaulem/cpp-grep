@@ -40,8 +40,8 @@ def run_command(cmd: list[str], env: dict[str, str] | None = None) -> tuple[str,
     return proc.stdout, elapsed
 
 
-def parse_found_count(output: str) -> int:
-    return parse_summary_output(output)["found_matches"]
+def count_non_overlapping(text: str, needle: str) -> int:
+    return text.count(needle)
 
 
 def parse_summary_output(output: str) -> dict[str, int]:
