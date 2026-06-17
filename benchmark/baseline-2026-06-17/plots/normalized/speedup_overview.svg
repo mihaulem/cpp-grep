@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="620" viewBox="0 0 980 620">
+<rect width="100%" height="100%" fill="#f8f9fb" />
+<text x="90" y="36" font-size="24" font-family="monospace" fill="#1a1a1a">normalized: speedup overview</text>
+<line x1="90" y1="70" x2="90" y2="540" stroke="#333" stroke-width="2" />
+<line x1="90" y1="540" x2="720" y2="540" stroke="#333" stroke-width="2" />
+<line x1="90" y1="540.0" x2="720" y2="540.0" stroke="#d8dde6" stroke-width="1" />
+<text x="78" y="545.0" text-anchor="end" font-size="12" font-family="monospace" fill="#444">0.00</text>
+<line x1="90" y1="422.5" x2="720" y2="422.5" stroke="#d8dde6" stroke-width="1" />
+<text x="78" y="427.5" text-anchor="end" font-size="12" font-family="monospace" fill="#444">4.00</text>
+<line x1="90" y1="305.0" x2="720" y2="305.0" stroke="#d8dde6" stroke-width="1" />
+<text x="78" y="310.0" text-anchor="end" font-size="12" font-family="monospace" fill="#444">8.00</text>
+<line x1="90" y1="187.5" x2="720" y2="187.5" stroke="#d8dde6" stroke-width="1" />
+<text x="78" y="192.5" text-anchor="end" font-size="12" font-family="monospace" fill="#444">12.00</text>
+<line x1="90" y1="70.0" x2="720" y2="70.0" stroke="#d8dde6" stroke-width="1" />
+<text x="78" y="75.0" text-anchor="end" font-size="12" font-family="monospace" fill="#444">16.00</text>
+<line x1="90.0" y1="70" x2="90.0" y2="540" stroke="#eef1f5" stroke-width="1" />
+<text x="90.0" y="564" text-anchor="middle" font-size="12" font-family="monospace" fill="#444">1</text>
+<line x1="247.5" y1="70" x2="247.5" y2="540" stroke="#eef1f5" stroke-width="1" />
+<text x="247.5" y="564" text-anchor="middle" font-size="12" font-family="monospace" fill="#444">2</text>
+<line x1="405.0" y1="70" x2="405.0" y2="540" stroke="#eef1f5" stroke-width="1" />
+<text x="405.0" y="564" text-anchor="middle" font-size="12" font-family="monospace" fill="#444">4</text>
+<line x1="562.5" y1="70" x2="562.5" y2="540" stroke="#eef1f5" stroke-width="1" />
+<text x="562.5" y="564" text-anchor="middle" font-size="12" font-family="monospace" fill="#444">8</text>
+<line x1="720.0" y1="70" x2="720.0" y2="540" stroke="#eef1f5" stroke-width="1" />
+<text x="720.0" y="564" text-anchor="middle" font-size="12" font-family="monospace" fill="#444">16</text>
+<text x="405.0" y="596" text-anchor="middle" font-size="14" font-family="monospace" fill="#222">Threads</text>
+<text x="24" y="305.0" transform="rotate(-90 24 305.0)" text-anchor="middle" font-size="14" font-family="monospace" fill="#222">Speedup</text>
+<polyline fill="none" stroke="#1f77b4" stroke-width="3" points="90.0,510.6 247.5,494.9 405.0,478.1 562.5,466.1 720.0,463.9" />
+<circle cx="90.0" cy="510.6" r="4" fill="#1f77b4" />
+<circle cx="247.5" cy="494.9" r="4" fill="#1f77b4" />
+<circle cx="405.0" cy="478.1" r="4" fill="#1f77b4" />
+<circle cx="562.5" cy="466.1" r="4" fill="#1f77b4" />
+<circle cx="720.0" cy="463.9" r="4" fill="#1f77b4" />
+<line x1="744" y1="88" x2="762" y2="88" stroke="#1f77b4" stroke-width="3" />
+<text x="770" y="92" font-size="13" font-family="monospace" fill="#222">large_files | full-cli</text>
+<polyline fill="none" stroke="#d62728" stroke-width="3" points="90.0,510.6 247.5,494.9 405.0,477.5 562.5,464.9 720.0,465.5" />
+<circle cx="90.0" cy="510.6" r="4" fill="#d62728" />
+<circle cx="247.5" cy="494.9" r="4" fill="#d62728" />
+<circle cx="405.0" cy="477.5" r="4" fill="#d62728" />
+<circle cx="562.5" cy="464.9" r="4" fill="#d62728" />
+<circle cx="720.0" cy="465.5" r="4" fill="#d62728" />
+<line x1="744" y1="110" x2="762" y2="110" stroke="#d62728" stroke-width="3" />
+<text x="770" y="114" font-size="13" font-family="monospace" fill="#222">large_files | result-only</text>
+<polyline fill="none" stroke="#2ca02c" stroke-width="3" points="90.0,510.6 247.5,490.3 405.0,465.3 562.5,441.0 720.0,436.3" />
+<circle cx="90.0" cy="510.6" r="4" fill="#2ca02c" />
+<circle cx="247.5" cy="490.3" r="4" fill="#2ca02c" />
+<circle cx="405.0" cy="465.3" r="4" fill="#2ca02c" />
+<circle cx="562.5" cy="441.0" r="4" fill="#2ca02c" />
+<circle cx="720.0" cy="436.3" r="4" fill="#2ca02c" />
+<line x1="744" y1="132" x2="762" y2="132" stroke="#2ca02c" stroke-width="3" />
+<text x="770" y="136" font-size="13" font-family="monospace" fill="#222">large_files | search-only</text>
+<polyline fill="none" stroke="#ff7f0e" stroke-width="3" points="90.0,510.6 247.5,493.3 405.0,477.0 562.5,462.5 720.0,466.1" />
+<circle cx="90.0" cy="510.6" r="4" fill="#ff7f0e" />
+<circle cx="247.5" cy="493.3" r="4" fill="#ff7f0e" />
+<circle cx="405.0" cy="477.0" r="4" fill="#ff7f0e" />
+<circle cx="562.5" cy="462.5" r="4" fill="#ff7f0e" />
+<circle cx="720.0" cy="466.1" r="4" fill="#ff7f0e" />
+<line x1="744" y1="154" x2="762" y2="154" stroke="#ff7f0e" stroke-width="3" />
+<text x="770" y="158" font-size="13" font-family="monospace" fill="#222">medium_files | full-cli</text>
+<polyline fill="none" stroke="#9467bd" stroke-width="3" points="90.0,510.6 247.5,493.0 405.0,475.7 562.5,461.1 720.0,462.8" />
+<circle cx="90.0" cy="510.6" r="4" fill="#9467bd" />
+<circle cx="247.5" cy="493.0" r="4" fill="#9467bd" />
+<circle cx="405.0" cy="475.7" r="4" fill="#9467bd" />
+<circle cx="562.5" cy="461.1" r="4" fill="#9467bd" />
+<circle cx="720.0" cy="462.8" r="4" fill="#9467bd" />
+<line x1="744" y1="176" x2="762" y2="176" stroke="#9467bd" stroke-width="3" />
+<text x="770" y="180" font-size="13" font-family="monospace" fill="#222">medium_files | result-only</text>
+<polyline fill="none" stroke="#8c564b" stroke-width="3" points="90.0,510.6 247.5,489.8 405.0,466.7 562.5,447.1 720.0,447.9" />
+<circle cx="90.0" cy="510.6" r="4" fill="#8c564b" />
+<circle cx="247.5" cy="489.8" r="4" fill="#8c564b" />
+<circle cx="405.0" cy="466.7" r="4" fill="#8c564b" />
+<circle cx="562.5" cy="447.1" r="4" fill="#8c564b" />
+<circle cx="720.0" cy="447.9" r="4" fill="#8c564b" />
+<line x1="744" y1="198" x2="762" y2="198" stroke="#8c564b" stroke-width="3" />
+<text x="770" y="202" font-size="13" font-family="monospace" fill="#222">medium_files | search-only</text>
+<polyline fill="none" stroke="#17becf" stroke-width="3" points="90.0,510.6 247.5,498.2 405.0,487.5 562.5,479.8 720.0,478.5" />
+<circle cx="90.0" cy="510.6" r="4" fill="#17becf" />
+<circle cx="247.5" cy="498.2" r="4" fill="#17becf" />
+<circle cx="405.0" cy="487.5" r="4" fill="#17becf" />
+<circle cx="562.5" cy="479.8" r="4" fill="#17becf" />
+<circle cx="720.0" cy="478.5" r="4" fill="#17becf" />
+<line x1="744" y1="220" x2="762" y2="220" stroke="#17becf" stroke-width="3" />
+<text x="770" y="224" font-size="13" font-family="monospace" fill="#222">small_files | full-cli</text>
+<polyline fill="none" stroke="#e377c2" stroke-width="3" points="90.0,510.6 247.5,498.0 405.0,487.1 562.5,479.4 720.0,479.2" />
+<circle cx="90.0" cy="510.6" r="4" fill="#e377c2" />
+<circle cx="247.5" cy="498.0" r="4" fill="#e377c2" />
+<circle cx="405.0" cy="487.1" r="4" fill="#e377c2" />
+<circle cx="562.5" cy="479.4" r="4" fill="#e377c2" />
+<circle cx="720.0" cy="479.2" r="4" fill="#e377c2" />
+<line x1="744" y1="242" x2="762" y2="242" stroke="#e377c2" stroke-width="3" />
+<text x="770" y="246" font-size="13" font-family="monospace" fill="#222">small_files | result-only</text>
+<polyline fill="none" stroke="#7f7f7f" stroke-width="3" points="90.0,510.6 247.5,497.6 405.0,485.5 562.5,476.2 720.0,474.8" />
+<circle cx="90.0" cy="510.6" r="4" fill="#7f7f7f" />
+<circle cx="247.5" cy="497.6" r="4" fill="#7f7f7f" />
+<circle cx="405.0" cy="485.5" r="4" fill="#7f7f7f" />
+<circle cx="562.5" cy="476.2" r="4" fill="#7f7f7f" />
+<circle cx="720.0" cy="474.8" r="4" fill="#7f7f7f" />
+<line x1="744" y1="264" x2="762" y2="264" stroke="#7f7f7f" stroke-width="3" />
+<text x="770" y="268" font-size="13" font-family="monospace" fill="#222">small_files | search-only</text>
+<polyline fill="none" stroke="#111" stroke-dasharray="8 6" stroke-width="2" points="90.0,510.6 247.5,481.2 405.0,422.5 562.5,305.0 720.0,70.0" />
+<text x="744" y="290" font-size="13" font-family="monospace" fill="#222">Ideal scaling</text>
+</svg>
