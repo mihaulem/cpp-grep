@@ -10,7 +10,7 @@ template <typename Vec> auto compare_vectors(const Vec& vec1, const Vec& vec2) -
     return vec1.second.size() > vec2.second.size();
 }
 
-auto collect_file_paths(const fs::path&) -> FsScanResult;
+auto collect_file_paths(const fs::path&, size_t threads_count = 1) -> FsScanResult;
 
 void scan_dir(const fs::path&, FsScanResult&, std::error_code&);
 

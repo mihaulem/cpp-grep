@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <atomic>
+#include <condition_variable>
+#include <deque>
 #include <fstream>
 #include <mutex>
 #include <thread>
@@ -64,22 +66,6 @@ static auto claim_next_chunk(std::atomic_size_t& index, const size_t total_files
     return {total_files_count, total_files_count};
 }
 
-FsScanResult collect_file_paths(const fs::path& root_dir)
-{
-    FsScanResult scan_result;
-    std::error_code error_code;
-    scan_dir(root_dir, scan_result, error_code);
-
-    if (error_code)
-    {
-        scan_result.scan_errors.emplace_back(scan_err::file_status_failure,
-                                             "Failed to scan root directory: " + root_dir.string() + " : " +
-                                                 error_code.message());
-    }
-
-    return scan_result;
-}
-
 static void handle_file_entry(const fs::path& path, FsScanResult& out)
 {
     std::error_code error_code;
@@ -115,6 +101,29 @@ static void handle_file_entry(const fs::path& path, FsScanResult& out)
     out.files.push_back(path);
 }
 
+static void process_directory(const fs::path& dir, FsScanResult& out,
+                              std::vector<fs::path>& subdirs, std::error_code& iter_ec)
+{
+    for (auto it = fs::directory_iterator(dir, iter_ec); !iter_ec && it != fs::directory_iterator(); it.increment(iter_ec))
+    {
+        const fs::path path = it->path();
+        std::error_code sl_ec;
+        fs::file_status est = fs::symlink_status(path, sl_ec);
+        if (sl_ec)
+        {
+            out.scan_errors.emplace_back(scan_err::file_status_failure,
+                                         "Failed to stat entry: " + path.string() + " : " + sl_ec.message());
+            continue;
+        }
+        if (fs::is_directory(est))
+        {
+            subdirs.push_back(path);
+            continue;
+        }
+        handle_file_entry(path, out);
+    }
+}
+
 void scan_dir(const fs::path& dir, FsScanResult& out, std::error_code& error_code)
 {
     error_code.clear();
@@ -129,35 +138,110 @@ void scan_dir(const fs::path& dir, FsScanResult& out, std::error_code& error_cod
 
     if (!fs::is_directory(dir_status)) { return; }
 
-    for (auto it = fs::directory_iterator(dir, error_code); !error_code && it != fs::directory_iterator(); it.increment(error_code))
+    std::vector<fs::path> subdirs;
+    std::error_code iter_ec;
+    process_directory(dir, out, subdirs, iter_ec);
+
+    for (const auto& sub : subdirs)
     {
-        const fs::path path = it->path();
-
-        std::error_code symlink_status_error;
-        fs::file_status entry_status = fs::symlink_status(path, symlink_status_error);
-
-        if (symlink_status_error)
-        {
-            out.scan_errors.emplace_back(scan_err::file_status_failure,
-                                         "Failed to stat entry: " + path.string() + " : " +
-                                             symlink_status_error.message());
-            continue;
-        }
-
-        if (fs::is_directory(entry_status)) { scan_dir(path, out, error_code); }
-        else
-        {
-            // Nested symlink dirs are not recursed; symlinked files are resolved by handle_file_entry.
-            handle_file_entry(path, out);
-        }
+        scan_dir(sub, out, error_code);
     }
 
-    if (error_code)
+    if (iter_ec)
     {
         out.scan_errors.emplace_back(scan_err::iteration_failure,
-                                     "Error reading directory: " + dir.string() + " : " + error_code.message());
-        error_code.clear();
+                                     "Error reading directory: " + dir.string() + " : " + iter_ec.message());
     }
+}
+
+static void scan_worker(size_t id, std::mutex& queue_mutex, std::condition_variable& cv,
+                        std::deque<fs::path>& queue, size_t& pending_dirs,
+                        std::vector<FsScanResult>& thread_results)
+{
+    FsScanResult& local = thread_results[id];
+    std::vector<fs::path> subdirs;
+    std::vector<fs::path> dirs;
+    constexpr size_t MAX_DIRS_PER_CHUNK = 8;
+
+    while (true)
+    {
+        dirs.clear();
+        {
+            std::unique_lock lock(queue_mutex);
+            cv.wait(lock, [&]() { return !queue.empty() || pending_dirs == 0; });
+            if (queue.empty() && pending_dirs == 0) { break; }
+            size_t n = std::min(queue.size(), MAX_DIRS_PER_CHUNK);
+            for (size_t i = 0; i < n; ++i) { dirs.push_back(queue.front()); queue.pop_front(); }
+        }
+
+        subdirs.clear();
+        for (const auto& dir : dirs)
+        {
+            std::error_code iter_ec;
+            process_directory(dir, local, subdirs, iter_ec);
+            if (iter_ec)
+            {
+                local.scan_errors.emplace_back(scan_err::iteration_failure,
+                                               "Error reading directory: " + dir.string() + " : " + iter_ec.message());
+            }
+        }
+
+        {
+            std::lock_guard lock(queue_mutex);
+            pending_dirs -= dirs.size();
+            for (const auto& d : subdirs) queue.push_back(d);
+            pending_dirs += subdirs.size();
+            cv.notify_all();
+        }
+    }
+}
+
+FsScanResult collect_file_paths(const fs::path& root_dir, size_t threads_count)
+{
+    FsScanResult result;
+    std::error_code ec;
+    fs::file_status dir_status = fs::status(root_dir, ec);
+    if (ec)
+    {
+        result.scan_errors.emplace_back(scan_err::file_status_failure,
+                                        "Failed to scan root directory: " + root_dir.string() + " : " + ec.message());
+        return result;
+    }
+    if (!fs::is_directory(dir_status)) return result;
+    if (threads_count <= 1)
+    {
+        std::error_code iter_ec;
+        scan_dir(root_dir, result, iter_ec);
+        return result;
+    }
+
+    std::mutex queue_mutex;
+    std::condition_variable cv;
+    std::deque<fs::path> queue;
+    size_t pending_dirs = 1;
+    queue.push_back(root_dir);
+
+    std::vector<FsScanResult> thread_results(threads_count);
+
+    {
+        std::vector<std::jthread> threads;
+        threads.reserve(threads_count);
+        for (size_t i = 0; i < threads_count; ++i)
+            threads.emplace_back(scan_worker, i, std::ref(queue_mutex), std::ref(cv),
+                                 std::ref(queue), std::ref(pending_dirs), std::ref(thread_results));
+    }
+
+    for (auto& local : thread_results)
+    {
+        result.files.insert(result.files.end(),
+            std::make_move_iterator(local.files.begin()),
+            std::make_move_iterator(local.files.end()));
+        result.scan_errors.insert(result.scan_errors.end(),
+            std::make_move_iterator(local.scan_errors.begin()),
+            std::make_move_iterator(local.scan_errors.end()));
+    }
+
+    return result;
 }
 
 ProcessFileResult process_file(const std::filesystem::path& file_path, const std::string& pattern)

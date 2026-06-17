@@ -37,7 +37,7 @@ auto main(int argc, char* argv[]) -> int
     // Start processing files
     const auto timer_start = Clock::now();
     const auto scan_start = Clock::now();
-    FsScanResult fs_scan = collect_file_paths(root_dir);
+    FsScanResult fs_scan = collect_file_paths(root_dir, params.threads_count);
     const auto scan_end = Clock::now();
     SearchRunResult search_result;
 
