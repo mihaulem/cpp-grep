@@ -78,6 +78,11 @@ compile_commands.json
 # Ignore Benchmark Data
 benchmark/data
 benchmark/results
+benchmark/plots
+benchmark/baseline-*/run-artifacts/
+
+# But keep baseline summary CSV
+!benchmark/baseline-*/raw_results.csv
 
 # Caches
 .cache/
