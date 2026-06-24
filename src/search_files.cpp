@@ -66,15 +66,16 @@ static auto claim_next_chunk(std::atomic_size_t& index, const size_t total_files
     return {total_files_count, total_files_count};
 }
 
-static void handle_file_entry(const fs::path& path, FsScanResult& out)
+static void handle_file_entry(const fs::directory_entry& entry, FsScanResult& out)
 {
-    std::error_code error_code;
-    fs::file_status file_stat = fs::status(path, error_code);
+    const fs::path& path = entry.path();
+    std::error_code status_ec;
+    fs::file_status file_stat = entry.status(status_ec);
 
-    if (error_code)
+    if (status_ec)
     {
         out.scan_errors.emplace_back(scan_err::file_status_failure,
-                                     "Failed to stat entry: " + path.string() + " : " + error_code.message());
+                                     "Failed to stat entry: " + path.string() + " : " + status_ec.message());
         return;
     }
 
@@ -83,7 +84,7 @@ static void handle_file_entry(const fs::path& path, FsScanResult& out)
     if (has_forbidden_extension(path)) { return; }
 
     std::error_code size_ec;
-    auto size = fs::file_size(path, size_ec);
+    auto size = entry.file_size(size_ec);
 
     if (size_ec)
     {
@@ -106,21 +107,20 @@ static void process_directory(const fs::path& dir, FsScanResult& out,
 {
     for (auto it = fs::directory_iterator(dir, iter_ec); !iter_ec && it != fs::directory_iterator(); it.increment(iter_ec))
     {
-        const fs::path path = it->path();
         std::error_code sl_ec;
-        fs::file_status est = fs::symlink_status(path, sl_ec);
+        fs::file_status est = it->symlink_status(sl_ec);
         if (sl_ec)
         {
             out.scan_errors.emplace_back(scan_err::file_status_failure,
-                                         "Failed to stat entry: " + path.string() + " : " + sl_ec.message());
+                                         "Failed to stat entry: " + it->path().string() + " : " + sl_ec.message());
             continue;
         }
         if (fs::is_directory(est))
         {
-            subdirs.push_back(path);
+            subdirs.push_back(it->path());
             continue;
         }
-        handle_file_entry(path, out);
+        handle_file_entry(*it, out);
     }
 }
 
