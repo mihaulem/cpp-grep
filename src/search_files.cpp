@@ -6,6 +6,7 @@
 #include <deque>
 #include <fstream>
 #include <mutex>
+#include <string_view>
 #include <thread>
 
 static bool has_forbidden_extension(const fs::path& file)
@@ -246,54 +247,67 @@ FsScanResult collect_file_paths(const fs::path& root_dir, size_t threads_count)
 
 ProcessFileResult process_file(const std::filesystem::path& file_path, const std::string& pattern)
 {
-    // The OS open call is the source of truth for file readability at
-    // processing time, especially if the file changed after discovery.
-    std::ifstream file(file_path);
+    std::ifstream file(file_path, std::ios::binary | std::ios::ate);
     if (!file.is_open())
+        return {0, {}, ErrorLogEntry{scan_err::file_open_failure, "Cannot open file: " + file_path.string()}};
+
+    const auto file_size = file.tellg();
+    if (file_size <= 0) return {0, {}, std::nullopt};
+
+    // PATH A: bulk-read for small files (<= threshold)
+    if (static_cast<size_t>(file_size) <= BULK_READ_THRESHOLD)
     {
-        return {.total_matches = 0,
-                .matched_lines = {},
-                .error = ErrorLogEntry{scan_err::file_open_failure, "Cannot open file: " + file_path.string()}};
+        file.seekg(0, std::ios::beg);
+        std::string buffer(static_cast<size_t>(file_size), '\0');
+        file.read(buffer.data(), file_size);
+        const auto actual_size = static_cast<size_t>(file.gcount());
+        buffer.resize(actual_size);
+
+        const std::string_view buf(buffer);
+        const std::string_view pat(pattern);
+        const std::size_t pat_len = pat.size();
+        size_t pos = 0;
+        int line_number = 1;
+        size_t total_matches = 0;
+        FileMatches matched_lines;
+
+        while (pos < actual_size) {
+            const size_t nl = buf.find('\n', pos);
+            const size_t line_end = (nl == std::string_view::npos) ? actual_size : nl;
+            const size_t next_pos = (nl == std::string_view::npos) ? actual_size : nl + 1;
+            const std::string_view line_sv = buf.substr(pos, line_end - pos);
+            if (pat.empty()) {
+                matched_lines.emplace_back(line_number, std::string(line_sv)); ++total_matches;
+            } else {
+                size_t mp = line_sv.find(pat);
+                if (mp != std::string_view::npos) {
+                    matched_lines.emplace_back(line_number, std::string(line_sv));
+                    while (mp != std::string_view::npos) { ++total_matches; mp = line_sv.find(pat, mp + pat_len); }
+                }
+            }
+            ++line_number;
+            pos = next_pos;
+        }
+        return {total_matches, std::move(matched_lines), std::nullopt};
     }
 
-    // normal read
-    int line_number{1};
+    // PATH B: streaming getline for large files — reuse binary stream
+    file.seekg(0, std::ios::beg);
+    int line_number = 1;
     std::string line;
-    std::size_t total_matches = 0;
-    FileMatches matched_pattern_lines;
+    size_t total_matches = 0;
+    FileMatches matched_lines;
     const std::size_t pat_len = pattern.size();
 
-
-    while (std::getline(file, line))
-    {
-        // empty pattern matches every line once
-        if (pattern.empty())
-        {
-            matched_pattern_lines.emplace_back(line_number, line);
-            ++total_matches;
-            ++line_number;
-            continue;
-        }
-
+    while (std::getline(file, line)) {
+        if (pattern.empty()) { matched_lines.emplace_back(line_number, line); ++total_matches; ++line_number; continue; }
         std::size_t pos = line.find(pattern);
-        if (pos == std::string::npos)
-        {
-            ++line_number;
-            continue;
-        }
-
-        matched_pattern_lines.emplace_back(line_number, line);
-
-        while (pos != std::string::npos)
-        {
-            ++total_matches;
-            pos = line.find(pattern, pos + pat_len); // non-overlapping
-        }
-
+        if (pos == std::string::npos) { ++line_number; continue; }
+        matched_lines.emplace_back(line_number, line);
+        while (pos != std::string::npos) { ++total_matches; pos = line.find(pattern, pos + pat_len); }
         ++line_number;
     }
-
-    return {.total_matches = total_matches, .matched_lines = std::move(matched_pattern_lines), .error = std::nullopt};
+    return {total_matches, std::move(matched_lines), std::nullopt};
 }
 
 static void worker_atomic(std::atomic_size_t& index, const FilePaths& files, const std::string& pattern,

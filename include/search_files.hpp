@@ -4,6 +4,7 @@ namespace fs = std::filesystem;
 
 constexpr size_t MAX_FILE_SIZE = size_t{101} * 1024 * 1024;  // 101 MB
 constexpr size_t MAX_FILES_PER_CHUNK = 64;
+constexpr size_t BULK_READ_THRESHOLD = 1 * 1024 * 1024;  // 1 MB
 
 template <typename Vec> auto compare_vectors(const Vec& vec1, const Vec& vec2) -> bool
 {
