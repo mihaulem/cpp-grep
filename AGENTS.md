@@ -119,3 +119,19 @@ python3 -m unittest benchmark/tests/test_generate_data.py benchmark/tests/test_r
 ## Existing Context Files
 
 CONTEXT.md files exist at root, `src/`, `include/`, `tests/`, `benchmark/` — they document design decisions per directory. They are gitignored (`.gitignore:92-93`) so edits stay local.
+
+## Recent Optimization Work
+
+**Optimization #2 — stat elimination** (`perf/stat-elimination` branch):
+Replaced `fs::status(path)` with `directory_entry::status()` cached from iteration.
+Scan speedup of 1.5–5.8× on nested directories by avoiding redundant filesystem stat calls.
+
+**Optimization #1 — bulk-read** (`perf/bulk-read-threshold` branch):
+Three approaches were tested:
+- **mmap** (failed — portability/error-handling issues)
+- **chunked** (failed — worse than original for small files)
+- **threshold hybrid** (working): bulk-read for files ≤1 MB, streaming `getline` for >1 MB.
+0.87–0.99× vs original (near-parity; the win is from stat elimination, not bulk-read).
+
+New constant: `BULK_READ_THRESHOLD = 1 MB` in `include/search_files.hpp`.
+`process_file()` now has two code paths: Path A (bulk-read with `std::string_view`) and Path B (streaming `std::getline` for large files).
