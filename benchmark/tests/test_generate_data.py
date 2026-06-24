@@ -9,17 +9,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import generate_data  # noqa: E402
-
-
-def count_non_overlapping(text: str, needle: str) -> int:
-    count = 0
-    start = 0
-    while True:
-        pos = text.find(needle, start)
-        if pos == -1:
-            return count
-        count += 1
-        start = pos + len(needle)
+from common import count_non_overlapping  # noqa: E402
 
 
 class GenerateDataTests(unittest.TestCase):
@@ -144,6 +134,57 @@ class GenerateDataTests(unittest.TestCase):
             manifest = json.loads((data_root / "expected.json").read_text(encoding="utf-8"))
             summary = manifest["suites"]["normalized"]["boundary_case"]["summary"]
             self.assertEqual(summary["total_bytes"], 36)
+
+    def test_tree_aware_layout_scatters_files_into_subdirectories(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            data_root = tmp_path / "data"
+            config_path = self.write_config(
+                tmp_path,
+                {
+                    "needle": "aba",
+                    "seed": 13,
+                    "suites": {
+                        "normalized_tree": {
+                            "type": "normalized",
+                            "total_size_bytes": 120,
+                            "total_matches": 12,
+                            "scenarios": {
+                                "depth2": {
+                                    "files": 24,
+                                    "line_length": 8,
+                                    "tree_depth": 2,
+                                    "files_per_leaf": 1,
+                                },
+                                "depth4": {
+                                    "files": 24,
+                                    "line_length": 8,
+                                    "tree_depth": 4,
+                                    "files_per_leaf": 1,
+                                },
+                            },
+                        }
+                    },
+                },
+            )
+
+            generate_data.main(config_path, clean=True, data_root=data_root)
+
+            manifest = json.loads((data_root / "expected.json").read_text(encoding="utf-8"))
+            self.assertIn("normalized_tree", manifest["suites"])
+
+            for scenario_name in ("depth2", "depth4"):
+                scenario_dir = data_root / "normalized_tree" / scenario_name
+                scenario_data = manifest["suites"]["normalized_tree"][scenario_name]
+                self.assertEqual(scenario_data["summary"]["total_files"], 24)
+                self.assertEqual(scenario_data["summary"]["expected_matches"], 12)
+
+                for file_path_str, expected_matches in scenario_data["files"].items():
+                    self.assertIn("/", file_path_str)
+                    file_path = scenario_dir / file_path_str
+                    self.assertTrue(file_path.is_file())
+                    contents = file_path.read_text(encoding="utf-8")
+                    self.assertEqual(count_non_overlapping(contents, "aba"), expected_matches)
 
 
 if __name__ == "__main__":

@@ -150,7 +150,6 @@ class RunBenchmarksTests(unittest.TestCase):
                 iterations=2,
                 warmups=0,
                 shuffle_runs=False,
-                allow_non_release=True,
                 data_root=data_root,
                 results_path=results_path,
                 env=env,

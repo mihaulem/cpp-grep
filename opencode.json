@@ -1,0 +1,6 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugin": [
+    "./third_party/ponytail/.opencode/plugins/ponytail.mjs"
+  ]
+}

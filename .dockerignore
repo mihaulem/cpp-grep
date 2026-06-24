@@ -25,7 +25,12 @@ grep.log
 __pycache__/
 
 # Benchmark generated data
-benchmark/results/
-benchmark/plots/
-benchmark/data/
-benchmark/bench_100it_3warmup/
+benchmark/*
+
+# Key
+.env
+
+# Local agent context
+CONTEXT.md
+**/CONTEXT.md
+.skills/*

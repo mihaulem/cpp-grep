@@ -338,6 +338,32 @@ TEST_CASE("scan_dir: broken symlink is logged and skipped")
     REQUIRE(err_code.value() == 0);
 }
 
+TEST_CASE("scan_dir: symlink file is included without error")
+{
+    TempDir root("scan_symlink_file");
+
+    root.create_file("target.txt", "ok");
+
+    auto link_path = root.path / "alias.txt";
+    if (!create_file_symlink_or_skip(root.path / "target.txt", link_path)) { return; }
+
+    FsScanResult out;
+    std::error_code err_code;
+
+    scan_dir(root.path, out, err_code);
+
+    std::vector<std::string> names;
+    for (auto& file : out.files)
+    {
+        names.push_back(file.filename().string());
+    }
+
+    REQUIRE(std::find(names.begin(), names.end(), "target.txt") != names.end());
+    REQUIRE(std::find(names.begin(), names.end(), "alias.txt") != names.end());
+    REQUIRE(out.scan_errors.empty());
+    REQUIRE(err_code.value() == 0);
+}
+
 TEST_CASE("scan_dir: symlink directory is skipped without error")
 {
     TempDir root("scan_symlink_dir");
@@ -481,4 +507,167 @@ TEST_CASE("scan_dir: files with no extension or strange extension are kept")
 
     REQUIRE(err_code.value() == 0);
     REQUIRE(out.scan_errors.empty());
+}
+
+TEST_CASE("scan_dir: mixed entry types are correctly filtered")
+{
+    TempDir root("scan_mixed");
+
+    root.create_file("regular.txt", "hello");
+    root.create_subdir("real_subdir");
+
+    auto file_link = root.path / "link_to_file";
+    if (!create_file_symlink_or_skip(root.path / "regular.txt", file_link)) { return; }
+
+    auto dir_link = root.path / "link_to_dir";
+    if (!create_directory_symlink_or_skip(root.path / "real_subdir", dir_link)) { return; }
+
+    auto broken = root.path / "broken_link";
+    if (!create_file_symlink_or_skip(root.path / "nonexistent", broken)) { return; }
+
+    FsScanResult out;
+    std::error_code err_code;
+
+    scan_dir(root.path, out, err_code);
+
+    std::vector<std::string> names;
+    for (auto& file : out.files) { names.push_back(file.filename().string()); }
+
+    // regular file collected
+    REQUIRE(std::find(names.begin(), names.end(), "regular.txt") != names.end());
+    // symlink to file collected (resolved as regular file)
+    REQUIRE(std::find(names.begin(), names.end(), "link_to_file") != names.end());
+    // symlink to dir NOT in file list
+    REQUIRE(std::find(names.begin(), names.end(), "link_to_dir") == names.end());
+    // broken symlink NOT in file list
+    REQUIRE(std::find(names.begin(), names.end(), "broken_link") == names.end());
+
+    // broken symlink logged as error
+    bool has_status_failure = false;
+    for (auto& e : out.scan_errors)
+    {
+        if (e.code == scan_err::file_status_failure) { has_status_failure = true; break; }
+    }
+    REQUIRE(has_status_failure);
+    REQUIRE(err_code.value() == 0);
+}
+
+TEST_CASE("scan_dir: MAX_FILE_SIZE boundary — file at exact limit included, over limit rejected")
+{
+    TempDir dir("scan_boundary");
+
+    dir.create_file("small.txt", "ok");
+
+    auto exact_path = dir.path / "exact_limit.dat";
+    {
+        std::ofstream f(exact_path, std::ios::binary);
+        f.seekp(MAX_FILE_SIZE - 1);
+        f.write("X", 1);
+    }
+
+    auto over_path = dir.path / "over_limit.dat";
+    {
+        std::ofstream f(over_path, std::ios::binary);
+        f.seekp(MAX_FILE_SIZE);
+        f.write("X", 1);
+    }
+
+    FsScanResult out;
+    std::error_code err_code;
+
+    scan_dir(dir.path, out, err_code);
+
+    std::vector<std::string> names;
+    for (auto& file : out.files) { names.push_back(file.filename().string()); }
+
+    // small file included
+    REQUIRE(std::find(names.begin(), names.end(), "small.txt") != names.end());
+    // exact limit included
+    REQUIRE(std::find(names.begin(), names.end(), "exact_limit.dat") != names.end());
+    // over limit rejected
+    REQUIRE(std::find(names.begin(), names.end(), "over_limit.dat") == names.end());
+
+    bool has_too_big = false;
+    for (auto& e : out.scan_errors)
+    {
+        if (e.code == scan_err::file_too_big) { has_too_big = true; break; }
+    }
+    REQUIRE(has_too_big);
+    REQUIRE(err_code.value() == 0);
+}
+
+TEST_CASE("scan_dir: file deleted before scan does not crash")
+{
+    TempDir dir("scan_deleted");
+
+    auto gone_path = dir.path / "will_be_deleted.txt";
+    {
+        std::ofstream f(gone_path);
+        f << "temporary";
+    }
+    std::error_code rm_ec;
+    fs::remove(gone_path, rm_ec);
+
+    dir.create_file("stays.txt", "permanent");
+
+    FsScanResult out;
+    std::error_code err_code;
+
+    scan_dir(dir.path, out, err_code);
+
+    std::vector<std::string> names;
+    for (auto& file : out.files) { names.push_back(file.filename().string()); }
+
+    // deleted file not collected
+    REQUIRE(std::find(names.begin(), names.end(), "will_be_deleted.txt") == names.end());
+    // surviving file collected
+    REQUIRE(std::find(names.begin(), names.end(), "stays.txt") != names.end());
+    // no crash
+    REQUIRE(err_code.value() == 0);
+}
+
+TEST_CASE("scan_dir: handles large flat directory without crash")
+{
+    TempDir dir("scan_flat_large");
+
+    constexpr int FILE_COUNT = 500;
+    for (int i = 0; i < FILE_COUNT; ++i)
+    {
+        dir.create_file("file_" + std::to_string(i) + ".txt", "content " + std::to_string(i));
+    }
+
+    FsScanResult out;
+    std::error_code err_code;
+
+    scan_dir(dir.path, out, err_code);
+
+    REQUIRE(err_code.value() == 0);
+    REQUIRE(out.scan_errors.empty());
+    REQUIRE(out.files.size() == FILE_COUNT);
+}
+
+TEST_CASE("collect_file_paths: multi-threaded scan handles many entries")
+{
+    TempDir root("collect_threaded");
+
+    // 200 top-level files
+    for (int i = 0; i < 200; ++i)
+    {
+        root.create_file("top_" + std::to_string(i) + ".txt", "top");
+    }
+
+    // 50 subdirectories, each with 1 file — keep subdirs alive in vector
+    std::vector<TempDir> subdirs;
+    subdirs.reserve(50);
+    for (int i = 0; i < 50; ++i)
+    {
+        auto sd = root.create_subdir("sub_" + std::to_string(i));
+        sd.create_file("inside.txt", "inside");
+        subdirs.push_back(std::move(sd));
+    }
+
+    auto result = collect_file_paths(root.path, 4);
+
+    REQUIRE(result.files.size() == 250);
+    REQUIRE(result.scan_errors.empty());
 }

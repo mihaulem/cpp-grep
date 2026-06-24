@@ -42,6 +42,13 @@ target_link_libraries(cppgrep_lib PUBLIC Threads::Threads)
 add_executable(cpp-grep src/main.cpp)
 target_link_libraries(cpp-grep PRIVATE cppgrep_lib)
 
+# disable clang-tidy only for Catch2 entry
+set_source_files_properties(
+    test_main.cpp
+    PROPERTIES
+    CXX_CLANG_TIDY ""
+)
+
 if(BUILD_TESTING)
     add_subdirectory(tests)
 endif()

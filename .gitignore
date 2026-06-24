@@ -55,6 +55,7 @@ bin/
 obj/
 other/
 __pycache__/
+scripts/*
 
 # CMake/Ninja generated files
 CMakeFiles/
@@ -75,7 +76,24 @@ Testing/
 compile_commands.json
 
 # Ignore Benchmark Data
-benchmark/results/
-benchmark/plots/
-benchmark/data/
-benchmark/bench_100it_3warmup/
+benchmark/data
+benchmark/results
+benchmark/plots
+benchmark/baseline-*/run-artifacts/
+
+# But keep baseline summary CSV
+!benchmark/baseline-*/raw_results.csv
+
+# Caches
+.cache/
+.ccache/
+.venv/
+__pycache__/
+
+# Keys
+.env
+
+# Local agent context
+CONTEXT.md
+**/CONTEXT.md
+.skills/*
