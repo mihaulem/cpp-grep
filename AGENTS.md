@@ -45,7 +45,7 @@ ctest --preset debug -R unit_tests # just unit tests
 ctest --preset debug -R integration_tests
 ```
 
-- `unit_tests`: 8 files covering CLI parsing, scan, per-file search, thread pool, output formatting
+- `unit_tests`: 9 files covering CLI parsing, scan, per-file search, thread pool, output formatting, stdout summary
 - `integration_tests`: full pipeline smoke test
 - CLI tests via CMake scripts (`tests/check_cli.cmake`): `cli_help`, `cli_missing_pattern`, `cli_invalid_result_file`, `cli_dir_is_file`
 - RAII helpers: `TempDir`, `TempFile`, `PermissionRestoreGuard` in `tests/temp_utils.hpp`
@@ -122,16 +122,16 @@ CONTEXT.md files exist at root, `src/`, `include/`, `tests/`, `benchmark/` — t
 
 ## Recent Optimization Work
 
+Detailed writeup: [`docs/OPTIMIZATIONS.md`](docs/OPTIMIZATIONS.md)
+
 **Optimization #2 — stat elimination** (`perf/stat-elimination` branch):
 Replaced `fs::status(path)` with `directory_entry::status()` cached from iteration.
 Scan speedup of 1.5–5.8× on nested directories by avoiding redundant filesystem stat calls.
 
-**Optimization #1 — bulk-read** (`perf/bulk-read-threshold` branch):
-Three approaches were tested:
-- **mmap** (failed — portability/error-handling issues)
-- **chunked** (failed — worse than original for small files)
-- **threshold hybrid** (working): bulk-read for files ≤1 MB, streaming `getline` for >1 MB.
-0.87–0.99× vs original (near-parity; the win is from stat elimination, not bulk-read).
-
-New constant: `BULK_READ_THRESHOLD = 1 MB` in `include/search_files.hpp`.
-`process_file()` now has two code paths: Path A (bulk-read with `std::string_view`) and Path B (streaming `std::getline` for large files).
+**Optimization #1 — bulk-read threshold hybrid** (`perf/bulk-read-threshold` branch):
+`process_file()` dispatches by file size: bulk-read + `string_view` scan for files ≤1 MB (Path A),
+streaming `std::getline` for files >1 MB (Path B). Two alternative approaches (mmap, chunked) were
+benchmarked and rejected (11.5× slower and worse-everywhere, respectively).
+- 0.72–0.96× vs baseline (8–28% faster on small/medium files, near parity on large files)
+- Peak per-thread memory capped at 1 MB (was unbounded up to 101 MB)
+- Constant: `BULK_READ_THRESHOLD = 1 MB` in `include/search_files.hpp`

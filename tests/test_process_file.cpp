@@ -198,3 +198,94 @@ TEST_CASE("process_file: returns error for unreadable file")
 #endif
 
 }
+
+// ── Threshold hybrid tests ─────────────────────────────────────────────
+
+TEST_CASE("process_file: file above threshold uses streaming path")
+{
+    // Build ~2MB file (> BULK_READ_THRESHOLD) with a pattern line in the middle
+    const std::string filler(80, 'x');
+    std::string content;
+    content.reserve(2 * 1024 * 1024);
+
+    constexpr int HALF = 13000;
+    for (int i = 0; i < HALF; ++i) { content += filler; content += '\n'; }
+    content += "findme\n";
+    for (int i = 0; i < HALF; ++i) { content += filler; content += '\n'; }
+
+    TempFile temp("t_large_streaming.txt");
+    temp.write(content);
+
+    ProcessFileResult res = process_file(temp.path, "findme");
+
+    REQUIRE_FALSE(res.error.has_value());
+    REQUIRE(res.total_matches == 1);
+    REQUIRE(res.matched_lines.size() == 1);
+    REQUIRE(res.matched_lines[0].first == HALF + 1);
+    REQUIRE(res.matched_lines[0].second == "findme");
+}
+
+TEST_CASE("process_file: threshold boundary — exactly 1MB uses bulk-read")
+{
+    constexpr size_t THRESHOLD = BULK_READ_THRESHOLD;  // 1 * 1024 * 1024
+    std::string content(THRESHOLD, 'x');
+    content.replace(0, 5, "hello");
+
+    TempFile temp("t_threshold_exact.bin");
+    temp.write(content);
+
+    ProcessFileResult res = process_file(temp.path, "hello");
+
+    REQUIRE_FALSE(res.error.has_value());
+    REQUIRE(res.total_matches == 1);
+    REQUIRE(res.matched_lines.size() == 1);
+    REQUIRE(res.matched_lines[0].first == 1);
+    REQUIRE(res.matched_lines[0].second.find("hello") != std::string::npos);
+}
+
+TEST_CASE("process_file: threshold boundary — 1MB+1 uses streaming")
+{
+    constexpr size_t THRESHOLD = BULK_READ_THRESHOLD;
+    std::string content(THRESHOLD + 1, 'x');
+    // Pattern at the very end, past the 1 MB mark
+    content.replace(THRESHOLD + 1 - 5, 5, "world");
+
+    TempFile temp("t_threshold_plus_one.bin");
+    temp.write(content);
+
+    ProcessFileResult res = process_file(temp.path, "world");
+
+    REQUIRE_FALSE(res.error.has_value());
+    REQUIRE(res.total_matches == 1);
+    REQUIRE(res.matched_lines.size() == 1);
+    REQUIRE(res.matched_lines[0].first == 1);
+}
+
+TEST_CASE("process_file: file without trailing newline")
+{
+    TempFile temp("t_no_trailing_nl.txt");
+    temp.write("hello\nworld");
+
+    ProcessFileResult res = process_file(temp.path, "world");
+
+    REQUIRE_FALSE(res.error.has_value());
+    REQUIRE(res.total_matches == 1);
+    REQUIRE(res.matched_lines.size() == 1);
+    REQUIRE(res.matched_lines[0].first == 2);
+    REQUIRE(res.matched_lines[0].second == "world");
+}
+
+TEST_CASE("process_file: CRLF line endings preserve carriage return")
+{
+    TempFile temp("t_crlf.txt");
+    temp.write("hello\r\nworld\r\n");
+
+    ProcessFileResult res = process_file(temp.path, "hello");
+
+    REQUIRE_FALSE(res.error.has_value());
+    REQUIRE(res.total_matches == 1);
+    REQUIRE(res.matched_lines.size() == 1);
+    REQUIRE(res.matched_lines[0].first == 1);
+    // \r is preserved in line content (binary mode in both Path A and Path B)
+    REQUIRE(res.matched_lines[0].second == "hello\r");
+}
