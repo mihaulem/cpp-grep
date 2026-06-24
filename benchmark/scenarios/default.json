@@ -46,6 +46,49 @@
           "line_length": 320
         }
       }
+    },
+    "normalized_tree": {
+      "type": "normalized",
+      "total_size_bytes": 134217728,
+      "total_matches": 10000,
+      "scenarios": {
+        "small_files_depth2": {
+          "files": 10000,
+          "line_length": 80,
+          "tree_depth": 2,
+          "files_per_leaf": 6
+        },
+        "small_files_depth4": {
+          "files": 10000,
+          "line_length": 80,
+          "tree_depth": 4,
+          "files_per_leaf": 6
+        },
+        "medium_files_depth2": {
+          "files": 1000,
+          "line_length": 160,
+          "tree_depth": 2,
+          "files_per_leaf": 6
+        },
+        "medium_files_depth4": {
+          "files": 1000,
+          "line_length": 160,
+          "tree_depth": 4,
+          "files_per_leaf": 6
+        },
+        "large_files_depth2": {
+          "files": 100,
+          "line_length": 320,
+          "tree_depth": 2,
+          "files_per_leaf": 6
+        },
+        "large_files_depth4": {
+          "files": 100,
+          "line_length": 320,
+          "tree_depth": 4,
+          "files_per_leaf": 6
+        }
+      }
     }
   }
 }
