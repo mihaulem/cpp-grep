@@ -198,6 +198,55 @@ class RunBenchmarksTests(unittest.TestCase):
                 if "--log-file" in args and "--no-log" not in args and "--no-output" not in args:
                     log_paths.append(args[args.index("--log-file") + 1])
 
+            # Default save_output=False → --no-output for all modes → no result/log files
+            self.assertEqual(len(result_paths), 0)
+            self.assertEqual(len(log_paths), 0)
+
+    def test_main_save_output_creates_result_and_log_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            data_root = tmp_path / "data"
+            results_path = tmp_path / "raw_results.csv"
+            runs_root = tmp_path / "runs"
+            run_log = tmp_path / "run_log.jsonl"
+            config_path = self.write_config(tmp_path)
+            self.write_manifest_and_data(data_root)
+            binary_path = self.write_fake_binary(tmp_path, run_log)
+
+            env = os.environ.copy()
+            env["CPP_GREP_RUN_LOG"] = str(run_log)
+
+            run_benchmarks.main(
+                config_path=config_path,
+                bin_path=binary_path,
+                threads=[1, 2],
+                iterations=2,
+                warmups=0,
+                shuffle_runs=False,
+                data_root=data_root,
+                results_path=results_path,
+                runs_root=runs_root,
+                env=env,
+                save_output=True,
+            )
+
+            logged_runs = [
+                json.loads(line)
+                for line in run_log.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            self.assertEqual(len(logged_runs), 24)
+
+            result_paths = []
+            log_paths = []
+            for run in logged_runs:
+                args = run["args"]
+                if "--result-file" in args:
+                    result_paths.append(args[args.index("--result-file") + 1])
+                if "--log-file" in args and "--no-log" not in args and "--no-output" not in args:
+                    log_paths.append(args[args.index("--log-file") + 1])
+
+            # save_output=True → result-only and full-cli modes write files
             self.assertEqual(len(result_paths), 16)
             self.assertEqual(len(result_paths), len(set(result_paths)))
             self.assertEqual(len(log_paths), 8)

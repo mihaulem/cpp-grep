@@ -96,7 +96,12 @@ def build_run_plan(
     return plan
 
 
-def output_args_for_mode(mode: str, output_dir: Path, run_label: str) -> list[str]:
+def output_args_for_mode(mode: str, output_dir: Path, run_label: str, save_output: bool = False) -> list[str]:
+    # ponytail: default no-output — downstream scripts only read CSV, never the output files.
+    # Pass save_output=True for debugging or manual inspection of grep results.
+    if not save_output:
+        return ["--no-output"]
+
     result_path = output_dir / f"{run_label}_grep.txt"
     log_path = output_dir / f"{run_label}_grep.log"
 
@@ -163,6 +168,7 @@ def build_command(
     mode: str,
     output_dir: Path,
     run_label: str,
+    save_output: bool = False,
 ) -> list[str]:
     return [
         str(bin_path),
@@ -171,7 +177,7 @@ def build_command(
         str(scenario_dir),
         "--threads",
         str(thread_count),
-        *output_args_for_mode(mode, output_dir, run_label),
+        *output_args_for_mode(mode, output_dir, run_label, save_output),
     ]
 
 
@@ -181,9 +187,10 @@ def _run_single_measurement(
     bin_path: Path,
     needle: str,
     output_root: Path,
-    writer: csv._writer,
+    writer: csv.writer,
     measured: bool,
     env: dict[str, str] | None,
+    save_output: bool = False,
 ) -> None:
     suite_name = str(entry["suite"])
     scenario_name = str(entry["scenario"])
@@ -208,6 +215,7 @@ def _run_single_measurement(
         mode,
         output_dir,
         run_label,
+        save_output,
     )
 
     stdout, elapsed = run_command(cmd, env=env)
@@ -244,6 +252,7 @@ def main(
     results_path: Path | None = None,
     runs_root: Path | None = None,
     env: dict[str, str] | None = None,
+    save_output: bool = False,
 ) -> None:
     config = load_json(config_path)
     data_root = data_root or DEFAULT_DATA_ROOT
@@ -294,6 +303,7 @@ def main(
                     writer,
                     measured,
                     env,
+                    save_output,
                 )
 
 
@@ -324,6 +334,11 @@ if __name__ == "__main__":
         help="Comma-separated benchmark modes.",
     )
     parser.add_argument(
+        "--save-output",
+        action="store_true",
+        help="Write result/log files to runs/ (default: --no-output to save disk).",
+    )
+    parser.add_argument(
         "--run-root",
         type=Path,
         default=DEFAULT_RUNS_ROOT,
@@ -345,4 +360,5 @@ if __name__ == "__main__":
         shuffle_runs=not args.ordered,
         modes=parse_modes(args.modes),
         runs_root=args.run_root,
+        save_output=args.save_output,
     )
