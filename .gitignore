@@ -96,4 +96,4 @@ __pycache__/
 # Local agent context
 CONTEXT.md
 **/CONTEXT.md
-.skills/*
+.opencode

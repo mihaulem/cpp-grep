@@ -21,15 +21,12 @@ static auto resolve_worker_count(const size_t requested_threads, const size_t to
     const size_t minimum_one_worker = std::max<size_t>(1, requested_threads);
     if (total_files_count == 0) { return 0; }
 
-    // Tiny workloads do not benefit from idle workers, but they still pay
-    // thread creation and teardown overhead.
+    // Tiny workloads do not benefit from idle workers, but they still pay thread creation and teardown overhead.
     return std::min(minimum_one_worker, total_files_count);
 }
 
 static auto clamp_chunk_size(const size_t value, const size_t upper_bound) -> size_t
-{
-    return std::max<size_t>(1, std::min(value, upper_bound));
-}
+{ return std::max<size_t>(1, std::min(value, upper_bound)); }
 
 static auto compute_base_chunk_size(const size_t total_files_count, const size_t worker_count) -> size_t
 {
@@ -58,10 +55,7 @@ static auto claim_next_chunk(std::atomic_size_t& index, const size_t total_files
         const size_t chunk_size = compute_runtime_chunk_size(start, total_files_count, worker_count, base_chunk_size);
         const size_t next = std::min(start + chunk_size, total_files_count);
 
-        if (index.compare_exchange_weak(start, next, std::memory_order_relaxed))
-        {
-            return {start, next};
-        }
+        if (index.compare_exchange_weak(start, next, std::memory_order_relaxed)) { return {start, next}; }
     }
 
     return {total_files_count, total_files_count};
@@ -103,10 +97,11 @@ static void handle_file_entry(const fs::directory_entry& entry, FsScanResult& ou
     out.files.push_back(path);
 }
 
-static void process_directory(const fs::path& dir, FsScanResult& out,
-                              std::vector<fs::path>& subdirs, std::error_code& iter_ec)
+static void process_directory(const fs::path& dir, FsScanResult& out, std::vector<fs::path>& subdirs,
+                              std::error_code& iter_ec)
 {
-    for (auto it = fs::directory_iterator(dir, iter_ec); !iter_ec && it != fs::directory_iterator(); it.increment(iter_ec))
+    for (auto it = fs::directory_iterator(dir, iter_ec); !iter_ec && it != fs::directory_iterator();
+         it.increment(iter_ec))
     {
         std::error_code sl_ec;
         fs::file_status est = it->symlink_status(sl_ec);
@@ -155,11 +150,10 @@ void scan_dir(const fs::path& dir, FsScanResult& out, std::error_code& error_cod
     }
 }
 
-static void scan_worker(size_t id, std::mutex& queue_mutex, std::condition_variable& cv,
-                        std::deque<fs::path>& queue, size_t& pending_dirs,
-                        std::vector<FsScanResult>& thread_results)
+static void scan_worker(size_t thread_id, std::mutex& queue_mutex, std::condition_variable& cond_var,
+                        std::deque<fs::path>& queue, size_t& pending_dirs, std::vector<FsScanResult>& thread_results)
 {
-    FsScanResult& local = thread_results[id];
+    FsScanResult& local = thread_results[thread_id];
     std::vector<fs::path> subdirs;
     std::vector<fs::path> dirs;
     constexpr size_t MAX_DIRS_PER_CHUNK = 8;
@@ -169,10 +163,14 @@ static void scan_worker(size_t id, std::mutex& queue_mutex, std::condition_varia
         dirs.clear();
         {
             std::unique_lock lock(queue_mutex);
-            cv.wait(lock, [&]() { return !queue.empty() || pending_dirs == 0; });
+            cond_var.wait(lock, [&]() -> bool { return !queue.empty() || pending_dirs == 0; });
             if (queue.empty() && pending_dirs == 0) { break; }
-            size_t n = std::min(queue.size(), MAX_DIRS_PER_CHUNK);
-            for (size_t i = 0; i < n; ++i) { dirs.push_back(queue.front()); queue.pop_front(); }
+            size_t chunk_size = std::min(queue.size(), MAX_DIRS_PER_CHUNK);
+            for (size_t i = 0; i < chunk_size; ++i)
+            {
+                dirs.push_back(queue.front());
+                queue.pop_front();
+            }
         }
 
         subdirs.clear();
@@ -190,9 +188,12 @@ static void scan_worker(size_t id, std::mutex& queue_mutex, std::condition_varia
         {
             std::lock_guard lock(queue_mutex);
             pending_dirs -= dirs.size();
-            for (const auto& d : subdirs) queue.push_back(d);
+            for (const auto& dir : subdirs)
+            {
+                queue.push_back(dir);
+            }
             pending_dirs += subdirs.size();
-            cv.notify_all();
+            cond_var.notify_all();
         }
     }
 }
@@ -200,15 +201,16 @@ static void scan_worker(size_t id, std::mutex& queue_mutex, std::condition_varia
 FsScanResult collect_file_paths(const fs::path& root_dir, size_t threads_count)
 {
     FsScanResult result;
-    std::error_code ec;
-    fs::file_status dir_status = fs::status(root_dir, ec);
-    if (ec)
+    std::error_code status_ec;
+    fs::file_status dir_status = fs::status(root_dir, status_ec);
+    if (status_ec)
     {
         result.scan_errors.emplace_back(scan_err::file_status_failure,
-                                        "Failed to scan root directory: " + root_dir.string() + " : " + ec.message());
+                                        "Failed to scan root directory: " + root_dir.string() + " : " +
+                                            status_ec.message());
         return result;
     }
-    if (!fs::is_directory(dir_status)) return result;
+    if (!fs::is_directory(dir_status)) { return result; }
     if (threads_count <= 1)
     {
         std::error_code iter_ec;
@@ -217,7 +219,7 @@ FsScanResult collect_file_paths(const fs::path& root_dir, size_t threads_count)
     }
 
     std::mutex queue_mutex;
-    std::condition_variable cv;
+    std::condition_variable cond_var;
     std::deque<fs::path> queue;
     size_t pending_dirs = 1;
     queue.push_back(root_dir);
@@ -228,18 +230,18 @@ FsScanResult collect_file_paths(const fs::path& root_dir, size_t threads_count)
         std::vector<std::jthread> threads;
         threads.reserve(threads_count);
         for (size_t i = 0; i < threads_count; ++i)
-            threads.emplace_back(scan_worker, i, std::ref(queue_mutex), std::ref(cv),
-                                 std::ref(queue), std::ref(pending_dirs), std::ref(thread_results));
+        {
+            threads.emplace_back(scan_worker, i, std::ref(queue_mutex), std::ref(cond_var), std::ref(queue),
+                                 std::ref(pending_dirs), std::ref(thread_results));
+        }
     }
 
     for (auto& local : thread_results)
     {
-        result.files.insert(result.files.end(),
-            std::make_move_iterator(local.files.begin()),
-            std::make_move_iterator(local.files.end()));
-        result.scan_errors.insert(result.scan_errors.end(),
-            std::make_move_iterator(local.scan_errors.begin()),
-            std::make_move_iterator(local.scan_errors.end()));
+        result.files.insert(result.files.end(), std::make_move_iterator(local.files.begin()),
+                            std::make_move_iterator(local.files.end()));
+        result.scan_errors.insert(result.scan_errors.end(), std::make_move_iterator(local.scan_errors.begin()),
+                                  std::make_move_iterator(local.scan_errors.end()));
     }
 
     return result;
@@ -249,10 +251,14 @@ ProcessFileResult process_file(const std::filesystem::path& file_path, const std
 {
     std::ifstream file(file_path, std::ios::binary | std::ios::ate);
     if (!file.is_open())
-        return {0, {}, ErrorLogEntry{scan_err::file_open_failure, "Cannot open file: " + file_path.string()}};
+    {
+        return {.total_matches = 0,
+                .matched_lines = {},
+                .error = ErrorLogEntry{scan_err::file_open_failure, "Cannot open file: " + file_path.string()}};
+    }
 
     const auto file_size = file.tellg();
-    if (file_size <= 0) return {0, {}, std::nullopt};
+    if (file_size <= 0) { return {.total_matches = 0, .matched_lines = {}, .error = std::nullopt}; }
 
     // PATH A: bulk-read for small files (<= threshold)
     if (static_cast<size_t>(file_size) <= BULK_READ_THRESHOLD)
@@ -271,24 +277,34 @@ ProcessFileResult process_file(const std::filesystem::path& file_path, const std
         size_t total_matches = 0;
         FileMatches matched_lines;
 
-        while (pos < actual_size) {
-            const size_t nl = buf.find('\n', pos);
-            const size_t line_end = (nl == std::string_view::npos) ? actual_size : nl;
-            const size_t next_pos = (nl == std::string_view::npos) ? actual_size : nl + 1;
+        while (pos < actual_size)
+        {
+            const size_t newline = buf.find('\n', pos);
+            const size_t line_end = (newline == std::string_view::npos) ? actual_size : newline;
+            const size_t next_pos = (newline == std::string_view::npos) ? actual_size : newline + 1;
             const std::string_view line_sv = buf.substr(pos, line_end - pos);
-            if (pat.empty()) {
-                matched_lines.emplace_back(line_number, std::string(line_sv)); ++total_matches;
-            } else {
-                size_t mp = line_sv.find(pat);
-                if (mp != std::string_view::npos) {
+            if (pat.empty())
+            {
+                matched_lines.emplace_back(line_number, std::string(line_sv));
+                ++total_matches;
+            }
+            else
+            {
+                size_t match_pos = line_sv.find(pat);
+                if (match_pos != std::string_view::npos)
+                {
                     matched_lines.emplace_back(line_number, std::string(line_sv));
-                    while (mp != std::string_view::npos) { ++total_matches; mp = line_sv.find(pat, mp + pat_len); }
+                    while (match_pos != std::string_view::npos)
+                    {
+                        ++total_matches;
+                        match_pos = line_sv.find(pat, match_pos + pat_len);
+                    }
                 }
             }
             ++line_number;
             pos = next_pos;
         }
-        return {total_matches, std::move(matched_lines), std::nullopt};
+        return {.total_matches = total_matches, .matched_lines = std::move(matched_lines), .error = std::nullopt};
     }
 
     // PATH B: streaming getline for large files — reuse binary stream
@@ -299,12 +315,27 @@ ProcessFileResult process_file(const std::filesystem::path& file_path, const std
     FileMatches matched_lines;
     const std::size_t pat_len = pattern.size();
 
-    while (std::getline(file, line)) {
-        if (pattern.empty()) { matched_lines.emplace_back(line_number, line); ++total_matches; ++line_number; continue; }
+    while (std::getline(file, line))
+    {
+        if (pattern.empty())
+        {
+            matched_lines.emplace_back(line_number, line);
+            ++total_matches;
+            ++line_number;
+            continue;
+        }
         std::size_t pos = line.find(pattern);
-        if (pos == std::string::npos) { ++line_number; continue; }
+        if (pos == std::string::npos)
+        {
+            ++line_number;
+            continue;
+        }
         matched_lines.emplace_back(line_number, line);
-        while (pos != std::string::npos) { ++total_matches; pos = line.find(pattern, pos + pat_len); }
+        while (pos != std::string::npos)
+        {
+            ++total_matches;
+            pos = line.find(pattern, pos + pat_len);
+        }
         ++line_number;
     }
     return {total_matches, std::move(matched_lines), std::nullopt};

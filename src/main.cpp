@@ -51,9 +51,8 @@ auto main(int argc, char* argv[]) -> int
     if (params.result_output_enabled)
     {
         const auto result_write_start = Clock::now();
-        bool result_written = write_file(params.result_file, [&](std::ofstream& out) {
-            write_data_to_result_file(out, search_result.results);
-        });
+        bool result_written = write_file(params.result_file, [&](std::ofstream& out)
+                                         { write_data_to_result_file(out, search_result.results); });
         result_write_ms = get_elapsed_time(result_write_start, Clock::now());
         if (!result_written) { return EXIT_FAILURE; }
     }
@@ -61,9 +60,8 @@ auto main(int argc, char* argv[]) -> int
     if (params.log_output_enabled)
     {
         const auto log_write_start = Clock::now();
-        bool log_written = write_file(params.log_file, [&](std::ofstream& out) {
-            write_data_to_log_file(out, fs_scan.scan_errors, search_result);
-        });
+        bool log_written = write_file(params.log_file, [&](std::ofstream& out)
+                                      { write_data_to_log_file(out, fs_scan.scan_errors, search_result); });
         log_write_ms = get_elapsed_time(log_write_start, Clock::now());
 
         if (!log_written) { return EXIT_FAILURE; }

@@ -1,7 +1,9 @@
 # Build artifacts
 build/
+build-*/
+build_*/
 build-ninja/
-build*/
+cmake-build-*/
 bin/
 obj/
 *.o
@@ -9,6 +11,7 @@ obj/
 compile_commands.json
 grep.txt
 grep.log
+Testing/
 
 # VCS
 .git/
@@ -17,6 +20,7 @@ grep.log
 # IDE / editor
 .vscode/
 .clangd
+.opencode
 
 # Caches
 .cache/

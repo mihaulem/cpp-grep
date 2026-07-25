@@ -35,7 +35,7 @@ void print_help()
     - Files larger than MAX_FILE_SIZE are skipped.
     - Forbidden extensions: .o, .a, .so, .obj, .exe, .dll, .bin, .tmp
     - Search is literal (not regex).
-)";
+    )";
 }
 
 bool read_cmdline_parameters(int argc, char* argv[], CmdParams& params, ErrorLogEntryList& errors)
@@ -46,8 +46,8 @@ bool read_cmdline_parameters(int argc, char* argv[], CmdParams& params, ErrorLog
         "d,dir", "Directory to search in", cxxopts::value<std::string>()->default_value(fs::current_path().string()))(
         "l,log-file", "Log file name", cxxopts::value<std::string>()->default_value("grep.log"))(
         "r,result-file", "Result file name", cxxopts::value<std::string>()->default_value("grep.txt"))(
-        "t,threads", "Threads count", cxxopts::value<size_t>()->default_value("4"))(
-        "no-output", "Do not write result/log files")(
+        "t,threads", "Threads count", cxxopts::value<size_t>()->default_value("4"))("no-output",
+                                                                                    "Do not write result/log files")(
         "no-result", "Do not write result file")("no-log", "Do not write log file")("h,help", "Show help");
 
     options.parse_positional({"pattern"});
