@@ -3,23 +3,6 @@
 #include <algorithm>
 #include <chrono>
 
-static bool compare_results(const FileSearchResult& left, const FileSearchResult& right)
-{
-    if (left.second.size() != right.second.size()) { return left.second.size() > right.second.size(); }
-    return left.first < right.first;
-}
-
-static bool compare_thread_logs(const WorkerLogEntry& left, const WorkerLogEntry& right)
-{
-    return left.first < right.first;
-}
-
-static bool compare_log_entries(const FileLogEntry& left, const FileLogEntry& right)
-{
-    if (left.match_count != right.match_count) { return left.match_count > right.match_count; }
-    return left.file_path < right.file_path;
-}
-
 void write_data_to_result_file(std::ofstream& out, const SearchResults& results)
 {
     if (results.empty())
@@ -29,7 +12,11 @@ void write_data_to_result_file(std::ofstream& out, const SearchResults& results)
     }
 
     std::vector<std::pair<std::string, FileMatches>> sorted(results);
-    std::ranges::sort(sorted, compare_results);
+    std::ranges::sort(sorted, [](const FileSearchResult& left, const FileSearchResult& right)
+    {
+        if (left.second.size() != right.second.size()) { return left.second.size() > right.second.size(); }
+        return left.first < right.first;
+    });
 
     for (const auto& [filename, matches] : sorted)
     {
@@ -67,13 +54,18 @@ void write_data_to_log_file(std::ofstream& out, const ErrorLogEntryList& scan_er
     }
 
     AllThreadLogs sorted_thread_logs = run_results.thread_logs;
-    std::ranges::sort(sorted_thread_logs, compare_thread_logs);
+    std::ranges::sort(sorted_thread_logs, [](const WorkerLogEntry& left, const WorkerLogEntry& right)
+    { return left.first < right.first; });
 
     out << "[THREAD LOGS]\n";
     for (const auto& [worker_id, logs] : sorted_thread_logs)
     {
         ThreadLogEntryList sorted_logs = logs;
-        std::ranges::sort(sorted_logs, compare_log_entries);
+        std::ranges::sort(sorted_logs, [](const FileLogEntry& left, const FileLogEntry& right)
+        {
+            if (left.match_count != right.match_count) { return left.match_count > right.match_count; }
+            return left.file_path < right.file_path;
+        });
 
         out << "[Worker " << worker_id << "]\n";
         for (const auto& [match_count, file_path] : sorted_logs)

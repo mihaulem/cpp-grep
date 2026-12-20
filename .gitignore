@@ -97,3 +97,6 @@ __pycache__/
 CONTEXT.md
 **/CONTEXT.md
 .opencode
+AGENTS.md
+openspec/
+tmp*/

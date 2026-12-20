@@ -1,6 +1,7 @@
 #include "../include/search_files.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <condition_variable>
 #include <deque>
@@ -11,9 +12,9 @@
 
 static bool has_forbidden_extension(const fs::path& file)
 {
-    static const std::vector<std::string> blocked = {".o", ".a", ".so", ".obj", ".exe", ".dll", ".bin", ".tmp"};
-    auto ext = file.extension().string();
-    return std::find(blocked.begin(), blocked.end(), ext) != blocked.end();
+    static constexpr std::array<std::string_view, 8> blocked = {".o", ".a", ".so", ".obj", ".exe", ".dll", ".bin", ".tmp"};
+    const auto ext = file.extension().string();
+    return std::ranges::find(blocked, ext) != blocked.end();
 }
 
 static auto resolve_worker_count(const size_t requested_threads, const size_t total_files_count) -> size_t

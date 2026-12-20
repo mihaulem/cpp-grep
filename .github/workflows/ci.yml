@@ -1,0 +1,144 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build & Test (${{ matrix.build_type }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        build_type: [Debug, Release]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ccache cmake g++-14 gcc-14 ninja-build
+
+      - name: Cache ccache & Catch2
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ccache
+            build/_deps
+          key: gcc14-${{ matrix.build_type }}-${{ hashFiles('CMakeLists.txt', 'tests/CMakeLists.txt') }}
+          restore-keys: |
+            gcc14-${{ matrix.build_type }}-
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
+            -DBUILD_TESTING=ON \
+            -DCMAKE_C_COMPILER=gcc-14 \
+            -DCMAKE_CXX_COMPILER=g++-14 \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_EXTENSIONS=OFF
+
+      - name: Build
+        run: cmake --build build -j"$(nproc)"
+
+      - name: Run C++ tests
+        working-directory: build
+        run: ctest --output-on-failure
+
+      - name: Run benchmark harness tests
+        if: matrix.build_type == 'Release'
+        run: python3 -m unittest discover -s benchmark/tests -v
+
+  asan-ubsan:
+    name: Sanitizers (ASan + UBSan)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Clang 18 sanitizer toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang-18 cmake libclang-rt-18-dev ninja-build
+
+      - name: Cache Catch2 source
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: catch2-clang18-asan-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Configure & Build (ASan + UBSan)
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DBUILD_TESTING=ON \
+            -DCMAKE_C_COMPILER=clang-18 \
+            -DCMAKE_CXX_COMPILER=clang++-18 \
+            -DENABLE_SANITIZERS=ON \
+            -DSANITIZER=asan
+          cmake --build build -j"$(nproc)"
+
+      - name: Run tests under ASan + UBSan
+        working-directory: build
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: ctest --output-on-failure
+
+  tsan:
+    name: Sanitizers (TSan)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Clang 18 sanitizer toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang-18 cmake libclang-rt-18-dev ninja-build
+
+      - name: Cache Catch2 source
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: catch2-clang18-tsan-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Configure & Build (TSan)
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DBUILD_TESTING=ON \
+            -DCMAKE_C_COMPILER=clang-18 \
+            -DCMAKE_CXX_COMPILER=clang++-18 \
+            -DENABLE_SANITIZERS=ON \
+            -DSANITIZER=tsan
+          cmake --build build -j"$(nproc)"
+
+      - name: Run tests under TSan
+        working-directory: build
+        env:
+          TSAN_OPTIONS: halt_on_error=1
+        run: |
+          sudo sysctl -w vm.mmap_rnd_bits=28 || true
+          setarch "$(uname -m)" -R ctest --output-on-failure
+
+  docker:
+    name: Docker Smoke Test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build multi-stage image & smoke test
+        run: |
+          docker build -t cpp-grep:ci .
+          docker run --rm cpp-grep:ci --help

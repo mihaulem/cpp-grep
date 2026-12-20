@@ -1,6 +1,3 @@
-#ifndef TYPES_HPP
-#define TYPES_HPP
-
 #pragma once
 #include <chrono>
 #include <cstddef>
@@ -107,4 +104,3 @@ namespace scan_err
     static constexpr int file_too_big = -8;                 // file exceeds maximum allowed size
 } // namespace scan_err
 
-#endif // TYPES_HPP
