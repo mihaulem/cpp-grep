@@ -103,4 +103,3 @@ namespace scan_err
     static constexpr int file_open_failure = -7;            // cannot open file during process_file
     static constexpr int file_too_big = -8;                 // file exceeds maximum allowed size
 } // namespace scan_err
-

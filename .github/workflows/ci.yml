@@ -19,7 +19,7 @@ jobs:
       matrix:
         build_type: [Debug, Release]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install toolchain
         run: |
@@ -28,7 +28,7 @@ jobs:
             ccache cmake g++-14 gcc-14 ninja-build
 
       - name: Cache ccache & Catch2
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cache/ccache
@@ -63,7 +63,7 @@ jobs:
     name: Sanitizers (ASan + UBSan)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Clang 18 sanitizer toolchain
         run: |
@@ -72,7 +72,7 @@ jobs:
             clang-18 cmake libclang-rt-18-dev ninja-build
 
       - name: Cache Catch2 source
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/_deps
           key: catch2-clang18-asan-${{ hashFiles('CMakeLists.txt') }}
@@ -99,7 +99,7 @@ jobs:
     name: Sanitizers (TSan)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Clang 18 sanitizer toolchain
         run: |
@@ -108,7 +108,7 @@ jobs:
             clang-18 cmake libclang-rt-18-dev ninja-build
 
       - name: Cache Catch2 source
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/_deps
           key: catch2-clang18-tsan-${{ hashFiles('CMakeLists.txt') }}
@@ -136,7 +136,7 @@ jobs:
     name: Docker Smoke Test
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build multi-stage image & smoke test
         run: |
